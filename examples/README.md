@@ -20,3 +20,5 @@ An intended allow path requires authority-bearing signature evidence linked to
 the relevant provenance, evidence verification enabled, and a configured
 keyring containing the trusted signer's public key. A `trusted` label by itself
 does not authorize an action.
+
+[Simulated light controller](light-controller/README.md) shows how PIC verifies a signed command, the controller enforces a two-second limit, and Python and Node.js check the same two signed requests.
