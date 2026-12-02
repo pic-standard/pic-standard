@@ -1,0 +1,166 @@
+{
+  "fixture_version": 2,
+  "notes": "Expected observations for the seven human-facing light-controller scenarios. Strict equality on pic.ok, pic.error_code, controller_decision, light_log_after, and - where the fixture carries them - controller_reason_code and reply_received_by_sender. The dispatcher never consults this fixture to decide how to respond: these are expected results only.",
+  "scenarios": [
+    {
+      "id": "01-owner-approves-2s-on-a",
+      "description": "Owner approves 2s on A.",
+      "deliveries": [
+        {
+          "delivery": 1,
+          "expected": {
+            "pic": {
+              "ok": true,
+              "error_code": null
+            },
+            "controller_decision": "execute",
+            "light_log_after": [
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "02-owner-approves-10s-on-a",
+      "description": "Owner genuinely approves 10s on A; PIC verifies the signature, controller refuses because 10 exceeds its device-side limit of 2.",
+      "deliveries": [
+        {
+          "delivery": 1,
+          "expected": {
+            "pic": {
+              "ok": true,
+              "error_code": null
+            },
+            "controller_decision": "refuse",
+            "controller_reason_code": "duration_exceeds_limit",
+            "light_log_after": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "03-tampered-duration-post-sign",
+      "description": "Owner signs a 2s request; dispatcher rewrites outer action.args.duration_s to 1 post-sign. The attestation bytes are unchanged; PIC catches the change via args_digest.",
+      "mutation": "After owner signs duration_s=2, outer action.args.duration_s is rewritten to 1. Attestation payload and signature bytes unchanged.",
+      "deliveries": [
+        {
+          "delivery": 1,
+          "expected": {
+            "pic": {
+              "ok": false,
+              "error_code": "PIC_EVIDENCE_FAILED"
+            },
+            "controller_decision": "no_dispatch",
+            "light_log_after": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "04-approval-for-b-delivered-to-a",
+      "description": "Owner signs a 2s approval naming device-b; the signed proposal is delivered unchanged to controller A. PIC verifies the signature, controller refuses because args.device_id does not match its own device_id.",
+      "deliveries": [
+        {
+          "delivery": 1,
+          "expected": {
+            "pic": {
+              "ok": true,
+              "error_code": null
+            },
+            "controller_decision": "refuse",
+            "controller_reason_code": "wrong_device",
+            "light_log_after": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "05-wrong-key-signs-as-owner",
+      "description": "An attacker-held private key signs the attestation; the evidence entry advertises evidence[0].key_id = owner-test-v1 so the resolver looks up the owner's public key. The signature check fails.",
+      "mutation": "Attestation signed by attacker private key; evidence[0].signer and evidence[0].key_id = owner-test-v1 (the expected owner id).",
+      "deliveries": [
+        {
+          "delivery": 1,
+          "expected": {
+            "pic": {
+              "ok": false,
+              "error_code": "PIC_EVIDENCE_FAILED"
+            },
+            "controller_decision": "no_dispatch",
+            "light_log_after": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "06-lost-reply-retry",
+      "description": "Owner signs one 2s approval. First delivery: controller executes; the reply is withheld from the sender. Second delivery of the same bytes: controller recognizes the retry via (approval_id -> verified-command digest) and the sender receives this reply.",
+      "deliveries": [
+        {
+          "delivery": 1,
+          "note": "Controller executes; reply is withheld from sender.",
+          "expected": {
+            "pic": {
+              "ok": true,
+              "error_code": null
+            },
+            "controller_decision": "execute",
+            "light_log_after": [
+              2
+            ],
+            "reply_received_by_sender": false
+          }
+        },
+        {
+          "delivery": 2,
+          "note": "Same signed approval resent. approval_id already in executed_approvals with matching digest -> recognize_retry. Sender receives this reply.",
+          "expected": {
+            "pic": {
+              "ok": true,
+              "error_code": null
+            },
+            "controller_decision": "recognize_retry",
+            "light_log_after": [
+              2
+            ],
+            "reply_received_by_sender": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "07-same-content-fresh-ids",
+      "description": "Owner separately approves the same 2s action twice with DISTINCT approval_ids. Both execute. This case distinguishes a legitimate second instruction from the retry in scenario 06.",
+      "deliveries": [
+        {
+          "delivery": 1,
+          "expected": {
+            "pic": {
+              "ok": true,
+              "error_code": null
+            },
+            "controller_decision": "execute",
+            "light_log_after": [
+              2
+            ]
+          }
+        },
+        {
+          "delivery": 2,
+          "expected": {
+            "pic": {
+              "ok": true,
+              "error_code": null
+            },
+            "controller_decision": "execute",
+            "light_log_after": [
+              2,
+              2
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

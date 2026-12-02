@@ -1,0 +1,40 @@
+{
+  "protocol": "PIC/1.0",
+  "intent": "Flash device-a for 2 seconds per owner approval appr-bundle-flash-2s-v1.",
+  "impact": "write",
+  "provenance": [
+    {
+      "id": "owner-approval",
+      "trust": "trusted",
+      "source": "owner-signer:interop-bundle-owner-v1"
+    }
+  ],
+  "claims": [
+    {
+      "text": "{\"approval_id\":\"appr-bundle-flash-2s-v1\"}",
+      "evidence": [
+        "owner-approval"
+      ]
+    }
+  ],
+  "action": {
+    "tool": "light.flash",
+    "args": {
+      "device_id": "device-a",
+      "duration_s": 1,
+      "approval_id": "appr-bundle-flash-2s-v1"
+    }
+  },
+  "evidence": [
+    {
+      "id": "owner-approval",
+      "type": "sig",
+      "ref": "inline:owner_approval_canonical_attestation",
+      "payload": "{\"args_digest\":\"1a9c497fce1538f5405cfc3b5017a60bf095a29d3971654b09b3b6f6879a582f\",\"attestation_version\":\"PIC-ATT/1.0\",\"claims_digest\":\"8791a6db707e7316e5177f647d48cce612d8b8e25c86329f8bd8fad5fe7ec36f\",\"expires_at\":\"2030-01-01T00:00:00+00:00\",\"impact\":\"write\",\"intent_digest\":\"cce01f2722d1b5c4b7f5dabd11cbb265a8aed3efc762b8b3a7f302e994f6d017\",\"provenance_ids\":[\"owner-approval\"],\"tool\":\"light.flash\"}",
+      "signer": "interop-bundle-owner-v1",
+      "alg": "ed25519",
+      "signature": "pGCTBBf2YAdO1liDNwymM0P6vBtd9MqBQ7S490Mg9fHAi/EQzp3SMCL1h7Ae954qoPRHb52r67uqz1UA+qdVAA==",
+      "key_id": "interop-bundle-owner-v1"
+    }
+  ]
+}

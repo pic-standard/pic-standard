@@ -1,0 +1,24 @@
+{
+  "fixture_version": 1,
+  "owner_key_id": "interop-bundle-owner-v1",
+  "reference_evaluation_instant": "2027-01-01T00:00:00+00:00",
+  "notes": "Expected decisions for the two bundle vectors when verified at reference_evaluation_instant. The accepted vector verifies cleanly; the mutated vector carries the SAME attestation bytes (identical Ed25519 signature) but outer action.args.duration_s has been altered after signing. An independent verifier in any language is expected to reproduce these decisions on the raw committed bytes.",
+  "vectors": {
+    "signed_flash_2s.json": {
+      "description": "Owner signed a 2-second flash on device-a; outer command delivered unchanged.",
+      "signature_valid": true,
+      "args_digest_matches": true,
+      "pic_ok": true,
+      "pic_error_code": null,
+      "final_result": "accept"
+    },
+    "signed_flash_2s_mutated.json": {
+      "description": "Same signed attestation bytes as the accepted vector (identical payload and signature). Outer action.args.duration_s altered from 2 to 1 after signing. The Ed25519 signature still verifies against the attestation payload; canonical digest of the delivered action.args no longer matches the attestation's signed args_digest.",
+      "signature_valid": true,
+      "args_digest_matches": false,
+      "pic_ok": false,
+      "pic_error_code": "PIC_EVIDENCE_FAILED",
+      "final_result": "reject"
+    }
+  }
+}
