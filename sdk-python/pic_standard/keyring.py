@@ -278,6 +278,21 @@ class TrustedKeyRing:
         return out
 
     @staticmethod
+    def _parse_revoked_keys(value: Any) -> Set[str]:
+        """Parse the optional ``revoked_keys`` entry (shared by both formats).
+
+        An absent or null entry means no revocations. Otherwise the value
+        must be a list of strings; anything else is rejected, because a
+        revocation list that cannot be read must not be treated as an
+        empty one. The same rules apply to both formats.
+        """
+        if value is None:
+            return set()
+        if not isinstance(value, list) or not all(isinstance(x, str) for x in value):
+            raise KeyRingError("revoked_keys must be a list of strings")
+        return {x.strip() for x in value if x.strip()}
+
+    @staticmethod
     def from_dict(d: Dict[str, Any]) -> "TrustedKeyRing":
         """
         Build a keyring from a dict.
@@ -298,30 +313,28 @@ class TrustedKeyRing:
             "cfo_key_v1": "<...>",
             "billing_key_v2": "<...>"
           }
+
+        ``revoked_keys`` is honoured in both formats. In the minimal format
+        it is a reserved entry, not a key id.
         """
         if not isinstance(d, dict):
             raise KeyRingError("Keyring JSON must be an object")
 
-        revoked: Set[str] = set()
+        # Revocation applies in both formats. It is parsed first so that a
+        # malformed revoked_keys entry is rejected and never silently dropped.
+        revoked = TrustedKeyRing._parse_revoked_keys(d.get("revoked_keys"))
 
         # Preferred: explicit trusted_keys object
-        if "trusted_keys" in d and isinstance(d.get("trusted_keys"), dict):
+        if "trusted_keys" in d:
             keys_obj = d["trusted_keys"]
+            if not isinstance(keys_obj, dict):
+                raise KeyRingError("trusted_keys must be an object mapping key_id -> key")
             keys = TrustedKeyRing._parse_trusted_keys_obj(keys_obj)
-
-            rk = d.get("revoked_keys")
-            if rk is not None:
-                if not isinstance(rk, list) or not all(isinstance(x, str) for x in rk):
-                    raise KeyRingError("revoked_keys must be a list of strings")
-                revoked = {x.strip() for x in rk if x.strip()}
-
             return TrustedKeyRing(keys=keys, revoked_keys=revoked)
 
-        # Legacy/minimal: assume the whole dict is key_id -> key_string
-        # Ignore optional top-level fields if someone accidentally included them.
-        filtered: Dict[str, Any] = {
-            k: v for k, v in d.items() if k not in {"revoked_keys", "trusted_keys"}
-        }
+        # Legacy/minimal: the whole dict is key_id -> key_string, apart from
+        # the reserved revoked_keys entry handled above.
+        filtered: Dict[str, Any] = {k: v for k, v in d.items() if k != "revoked_keys"}
 
         # If they used minimal, values must be strings
         for _k, v in filtered.items():
@@ -331,7 +344,7 @@ class TrustedKeyRing:
                 )
 
         keys = TrustedKeyRing._parse_trusted_keys_obj(filtered)  # type: ignore[arg-type]
-        return TrustedKeyRing(keys=keys, revoked_keys=set())
+        return TrustedKeyRing(keys=keys, revoked_keys=revoked)
 
     @staticmethod
     def from_json_file(path: Path) -> "TrustedKeyRing":
