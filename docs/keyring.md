@@ -96,6 +96,12 @@ A signature `key_id` is treated as **inactive** if any of the following are true
 
 Evidence verification distinguishes these cases for operator clarity.
 
+An absent or null `revoked_keys` entry means no revocations. Otherwise the
+value must be a list of strings; any other value is rejected. The same rules
+apply to the minimal format (a plain object mapping key IDs to keys, without
+a `trusted_keys` wrapper), where `revoked_keys` is a reserved entry and cannot
+be used as a key ID.
+
 ### Example
 
 ```json

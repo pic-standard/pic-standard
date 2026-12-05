@@ -7,6 +7,10 @@ https://semver.org/
 
 ## [Unreleased]
 
+### Fixed
+
+- Keyrings in the minimal format (key IDs at the top level, no `trusted_keys` wrapper) now honour `revoked_keys`. Previously that entry was ignored in this format, so a key listed as revoked kept verifying. In every format, an absent or null `revoked_keys` entry means no revocations; any other value that is not a list of strings, and a `trusted_keys` entry that is not an object, is rejected with `KeyRingError`.
+
 ## [0.9.2] - 2026-12-05
 
 Security fix release. The shared pipeline now enforces exact agreement between a proposal's declared impact and the operator's explicit tool-impact mapping (GHSA-r3h7-vqhp-cwwj), checks tool binding ahead of evidence and causal validation to match the documented error precedence, and validates configured impact classes and tool context. Deployments on 0.3.2 through 0.9.1 that classify tools with `impact_by_tool` should upgrade. The release also includes the MCP guard change that distinguishes post-allow tool failures from PIC blocks (#185) and the signed-approval light-controller example (#204). No new error codes, proposal fields, JSON-schema changes, signed-attestation byte-format changes, or conformance-vector changes are introduced; the corpus remains 91 vectors.

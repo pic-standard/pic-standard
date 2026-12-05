@@ -157,3 +157,79 @@ def test_keyring_pem_behavior_depends_on_crypto():
         assert "invalid pem public key" in msg
     else:
         assert "cryptography" in msg
+
+
+# ---------------------------------------------------------------------------
+# Revocation in the minimal (flat) format, and malformed top-level entries
+# ---------------------------------------------------------------------------
+
+
+def test_flat_keyring_honours_revoked_keys():
+    kr = TrustedKeyRing.from_dict(
+        {"k1": PUBKEY_B64_32, "k2": PUBKEY_HEX_32, "revoked_keys": ["k1"]}
+    )
+    assert kr.key_status("k1") == "revoked"
+    assert kr.get("k1") is None
+    assert kr.is_revoked("k1")
+    assert kr.key_status("k2") == "ok"
+    assert kr.get("k2") is not None
+
+
+def test_flat_and_structured_formats_agree_on_revocation():
+    flat = TrustedKeyRing.from_dict({"k1": PUBKEY_B64_32, "revoked_keys": ["k1"]})
+    structured = TrustedKeyRing.from_dict(
+        {"trusted_keys": {"k1": PUBKEY_B64_32}, "revoked_keys": ["k1"]}
+    )
+    assert flat.key_status("k1") == structured.key_status("k1") == "revoked"
+    assert flat.revoked_keys == structured.revoked_keys == {"k1"}
+
+
+def test_flat_keyring_revoked_keys_is_not_a_key_id():
+    kr = TrustedKeyRing.from_dict({"k1": PUBKEY_B64_32, "revoked_keys": []})
+    assert set(kr.keys) == {"k1"}
+    assert kr.revoked_keys == set()
+
+
+def test_flat_keyring_without_revoked_keys_unchanged():
+    kr = TrustedKeyRing.from_dict({"k1": PUBKEY_B64_32})
+    assert kr.key_status("k1") == "ok"
+    assert kr.revoked_keys == set()
+
+
+@pytest.mark.parametrize("bad", ["k1", {"k1": True}, ["k1", 5], 7, PUBKEY_B64_32])
+def test_flat_keyring_rejects_malformed_revoked_keys(bad):
+    with pytest.raises(KeyRingError, match="revoked_keys"):
+        TrustedKeyRing.from_dict({"k1": PUBKEY_B64_32, "revoked_keys": bad})
+
+
+@pytest.mark.parametrize("bad", ["k1", {"k1": True}, ["k1", 5], 7])
+def test_structured_keyring_rejects_malformed_revoked_keys(bad):
+    with pytest.raises(KeyRingError, match="revoked_keys"):
+        TrustedKeyRing.from_dict({"trusted_keys": {"k1": PUBKEY_B64_32}, "revoked_keys": bad})
+
+
+@pytest.mark.parametrize("bad", [["k1"], "k1", 7, None])
+def test_non_object_trusted_keys_is_rejected(bad):
+    # Previously fell through to the flat parser and produced an empty keyring.
+    with pytest.raises(KeyRingError, match="trusted_keys"):
+        TrustedKeyRing.from_dict({"trusted_keys": bad, "revoked_keys": ["k1"]})
+
+
+def test_flat_keyring_file_honours_revoked_keys(tmp_path: Path):
+    path = tmp_path / "pic_keys.json"
+    _write_json(path, {"k1": PUBKEY_B64_32, "revoked_keys": ["k1"]})
+    kr = TrustedKeyRing.from_json_file(path)
+    assert kr.key_status("k1") == "revoked"
+
+
+def test_flat_keyring_null_revoked_keys_means_no_revocations():
+    kr = TrustedKeyRing.from_dict({"k1": PUBKEY_B64_32, "revoked_keys": None})
+    assert kr.key_status("k1") == "ok"
+    assert kr.revoked_keys == set()
+    assert set(kr.keys) == {"k1"}
+
+
+def test_structured_keyring_null_revoked_keys_means_no_revocations():
+    kr = TrustedKeyRing.from_dict({"trusted_keys": {"k1": PUBKEY_B64_32}, "revoked_keys": None})
+    assert kr.key_status("k1") == "ok"
+    assert kr.revoked_keys == set()
