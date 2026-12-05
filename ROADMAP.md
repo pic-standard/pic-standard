@@ -64,6 +64,7 @@ The lead maintainer owns scoping, specification decisions, release acceptance an
 | TypeScript v0.9.1 | Bundle proposal schema for installed consumers; packed-artifact regression check | Delivered |
 | Python v0.9.1 | CLI JSON output, optional MCP pre-execution hook, live-argument binding in MCP/HTTP; 91-vector corpus | Delivered |
 | Subsequent main work | Refund-sandbox PIC producer; TS runner-test expectations derived from manifest | Delivered in reviewed commits; do not imply a subsequent package release |
+| Python v0.9.2 | Security fix: impact binding to operator classification, tool-binding precedence, policy and tool-context validation; MCP post-allow failure handling | Delivered |
 | Next v0.9.x correction release(s) | Phase 2 integration corrections, TS Unicode/metadata corrections, demo-key maintenance | Proposed next implementation batch |
 | v0.9.x interoperability completion | Numeric-boundary decision, native TS Evidence and expanded differential coverage | Planned; scope may span more than one release |
 | v1.0 release candidate | Final conformance profiles, compatibility behavior, normative documents and migration checks | Planned after Phase 4 exits |
@@ -332,6 +333,18 @@ Exit: maintained examples work under the documented current baseline; test resul
 
 An item is a release blocker only when it affects a declared release guarantee or has an explicit release disposition. Dependency updates require their normal compatibility checks; they are not automatically protocol changes.
 
+### 9.7 IMPACT-BIND: policy impact consistency
+
+State: delivered in v0.9.2.
+
+Gap: the policy impact for a mapped tool gated the evidence requirement, while the causal contract evaluated the proposal's declared impact. A proposal could declare a class other than the one the operator assigned.
+
+Change: exact equality between declared impact and the operator's explicit mapping; tool binding moved ahead of evidence and causal validation to match the documented precedence; impact values validated when policy is constructed; contradictory tool context rejected at construction and at call time.
+
+Acceptance: every mapped and declared impact combination has the specified outcome; a validly signed matching proposal still executes; a validly signed proposal declaring another class is rejected; combined failures follow the §9.2 precedence; neither the hook nor the tool runs on a mismatch or on contradictory context, in the sync and async guards.
+
+Boundary: enforces only mappings the operator configured. Unmapped tools, and correct classification itself, remain operator responsibilities.
+
 ## 10. Phase 3: TypeScript Evidence Completion
 
 ### 10.1 Delivered TypeScript baseline
@@ -584,6 +597,7 @@ These are proposed PR-sized packages, not filed pull requests. A package may be 
 |---|---|---|---|---|
 | 1 DOC-STATE | Python + TS docs as needed | Adopt corrected roadmap/state tables; distinguish locked decisions from review proposals; fix stale capability/version text | Roadmap review | Every current-state claim has source/release evidence; no pending item is marked done |
 | 2 LG-BIND | Python | Pre-dispatch canonical live-argument check in PICToolNode and migration note | Existing canonical helper | Signed pay_A/live pay_B regression blocks; exact-match and existing integration tests pass |
+| 2a IMPACT-BIND | Python + spec | Impact binding to operator classification, tool-binding precedence, policy and tool-context validation | Existing pipeline | Section 9.7 acceptance cases pass; specification, error reference and threat model agree with the code |
 | 3 TS-UNICODE | TS + shared corpus | Proposal-level recursive Unicode rejection at specified precedence | Existing specification; shared regression format | Both reject the six reproduced positions; valid Unicode and precedence controls pass |
 | 4 TS-META | TS | Correct built/packed implementation and corpus metadata; replace stale assertions | None | Metadata agrees with package and actual corpus identity in installed consumer |
 | 5 MCP-AUDIT | Python | Separate post-allow tool failure from PIC blocks; gate exception text | Narrow lifecycle agreement from #188 | Sync/async error, timeout, hook and normal cases have truthful events and debug behavior |

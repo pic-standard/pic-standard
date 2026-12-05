@@ -228,11 +228,11 @@ Specification entry points:
 - [RFC-0001](docs/RFC-0001-pic-standard.md): the original defensive publication and protocol baseline.
 - [Vocabulary](docs/vocabulary.md): shared terminology.
 
-Core, Evidence, and Attestation specifications remain drafts ahead of the v1.0 freeze. `PIC/1.0` is the protocol identifier; the current Python package is v0.9.1.
+Core, Evidence, and Attestation specifications remain drafts ahead of the v1.0 freeze. `PIC/1.0` is the protocol identifier; the current Python package is v0.9.2.
 
 ## Releases and roadmap
 
-**v0.9.1** adds MCP/HTTP live-argument binding, an optional MCP pre-execution hook, and structured CLI verification output. See the [changelog](CHANGELOG.md).
+**v0.9.2** is a security fix release: a proposal's declared impact must now match the operator's tool classification, and tool binding is checked before evidence. See the [changelog](CHANGELOG.md).
 
 The v1.0 work focuses on:
 

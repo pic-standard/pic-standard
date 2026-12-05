@@ -36,8 +36,9 @@ class PICErrorCode(str, Enum):
     DUPLICATE_ID = "PIC_DUPLICATE_ID"
 
     #: Semantic post-schema validation failed: ``ActionProposal`` pydantic
-    #: rejection, ``verify_causal_contract`` violation, or a similar
-    #: structural rule violation. See ``pipeline.py``.
+    #: rejection, ``verify_causal_contract`` violation, a declared impact
+    #: that differs from the operator's mapping for the dispatched tool,
+    #: or a similar structural rule violation. See ``pipeline.py``.
     VERIFIER_FAILED = "PIC_VERIFIER_FAILED"
 
     #: Proposal ``action.tool`` did not match the guard's ``expected_tool``.
@@ -64,8 +65,11 @@ class PICErrorCode(str, Enum):
     #: policy surfaces; not raised in the shared pipeline today.
     POLICY_VIOLATION = "PIC_POLICY_VIOLATION"
 
-    #: Transient guard-side condition (unexpected exception in the guard
-    #: itself, not in the proposal or its evidence). Retryable.
+    #: Internal verifier or integration condition: an unexpected exception
+    #: (possibly transient), or invalid verifier configuration such as
+    #: contradictory tool context (persistent until corrected).
+    #: This code does not establish whether retrying the surrounding
+    #: operation is safe. See docs/ERRORS.md.
     INTERNAL_ERROR = "PIC_INTERNAL_ERROR"
 
 

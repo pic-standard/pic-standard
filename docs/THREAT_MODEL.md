@@ -57,6 +57,7 @@ services must independently enforce account permissions and settlement.
 | **Tampering:** evidence file altered after review | Local file bytes or reference | `evidence.EvidenceSystem` computes SHA-256 over bounded, sandboxed evidence and refuses mismatches | Hash-only integrity does **not** establish authorship/authority; evidence owner maintains file ACLs |
 | **Tampering:** forged attestation or swapped claims/arguments | Evidence `sig` payload and Action Proposal | Ed25519 signature verification; **canonical attestation mode** additionally binds `tool`, `impact`, `args_digest`, `claims_digest`, optional `intent_digest`, provenance IDs and optional expiry to the proposal | **Legacy payload signing** checks the signed payload bytes but does **not** supply canonical proposal-field bindings. Signing-key custody and issuance remain external responsibilities |
 | **Elevation of privilege:** proposal names a less sensitive tool | `action.tool` | `pipeline._verify_tool_binding` compares tool to integration-provided `expected_tool`; guard uses resolved impact and evidence policy | Caller must bind the **actual** tool name from its dispatch registry; unprotected paths bypass PIC |
+| **Elevation of privilege:** proposal declares a different impact class than the operator assigned to the tool | `impact` | `pipeline._verify_impact_binding` requires exact equality between the declared `impact` and the operator's explicit mapping for the dispatched tool, and rejects a mismatch before dispatch; `PICPolicy` rejects impact values outside the PIC/1.0 enum when loaded | Applies only to tools the operator has mapped, and only when the caller supplies the tool being dispatched. Correct classification of every tool remains the operator's responsibility; unmapped tools keep the proposal-declared impact |
 | **Repudiation:** operator disputes who approved | Local log / proposal | Structured error codes, evidence references and deterministic verification help auditing | Without independently retained authorization receipts and immutable external logs, PIC cannot prove a human signed off |
 | **Information disclosure:** evidence path or debug context leaked | Error details, file paths, HTTP body | Evidence file resolution enforces an allowed root; HTTP debug details are restricted by configuration | Host/admin must keep evidence root private, avoid exposing `PIC_DEBUG` details, scrub logs and lock down network access |
 | **Denial of service:** oversized inputs or expensive evidence | Requests, evidence files, malicious payloads | `PICEvaluateLimits`, HTTP body/time limits, evidence bounds and fail-closed errors | Operators still need authentication, rate limiting, resource quotas and isolated execution for network-facing services |
@@ -129,6 +130,11 @@ boundary; each must be tested at the real tool-dispatch seam.
   may establish integrity, but **not** authority for trust upgrade.
 - Use a verified, minimal `expected_tool` and operator policy; apply the gate
   on every dispatch path that can produce a side effect.
+- Map every side-effecting tool to its impact class in `impact_by_tool`,
+  and pass the tool actually being dispatched as execution context. The
+  impact-binding check enforces only mappings that exist. Do not modify
+  a `PipelineOptions` or `PICPolicy` object while a verification that
+  uses it is in progress.
 - Isolate allowed evidence roots and keyring material. Never place private
   signing keys in proposal JSON, GitHub issues or HTTP diagnostic fields.
 - Pair allowed decisions with downstream human authorization (where needed),

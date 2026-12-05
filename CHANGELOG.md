@@ -7,14 +7,31 @@ https://semver.org/
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-05
+
+Security fix release. The shared pipeline now enforces exact agreement between a proposal's declared impact and the operator's explicit tool-impact mapping (GHSA-r3h7-vqhp-cwwj), checks tool binding ahead of evidence and causal validation to match the documented error precedence, and validates configured impact classes and tool context. Deployments on 0.3.2 through 0.9.1 that classify tools with `impact_by_tool` should upgrade. The release also includes the MCP guard change that distinguishes post-allow tool failures from PIC blocks (#185) and the signed-approval light-controller example (#204). No new error codes, proposal fields, JSON-schema changes, signed-attestation byte-format changes, or conformance-vector changes are introduced; the corpus remains 91 vectors.
+
+### Added
+
+- Signed-approval light-controller example with a cross-language interop bundle (#204).
+
 ### Fixed
 
 - Python MCP guards now distinguish PIC enforcement from business-tool execution (#185): a failed tool after `allow` emits `pic_mcp_tool_execution_error` rather than a misleading second PIC `block`. The event includes tool, impact, stable reason code and optional request/proposal correlation; debug audit may include only the exception type. Unexpected pre-dispatch exception audit reasons are sanitized.
 - Tool exceptions (including tool-raised `PICError` or `TimeoutError`) now use fixed, non-disclosing `PIC_MCP_TOOL_ERROR` public envelopes; async guard deadline expiry uses `PIC_MCP_TOOL_TIMEOUT` with the existing timeout message and optional debug `max_tool_ms`. No raw tool exception text, details or tracebacks are disclosed, even in debug mode.
+- The shared pipeline now enforces impact binding. When operator policy explicitly maps the tool being dispatched to an impact class, a proposal whose declared `impact` differs is rejected with `PIC_VERIFIER_FAILED`. Previously the policy impact gated only the evidence requirement while the causal contract evaluated the proposal's own `impact`, so the two could disagree. Comparison is exact equality. The check applies to the MCP guards, the HTTP bridge, the LangGraph node, and direct `verify_proposal` calls that supply policy and tool context.
+- Tool binding is now checked before evidence verification and the causal contract, matching the error precedence in `docs/spec-core.md` §9.2.
+- `PICPolicy` validates the impact classes in `impact_by_tool`, `require_pic_for_impacts` and `require_evidence_for_impacts` when it is constructed or loaded.
+- `PipelineOptions` rejects contradictory non-empty `tool_name` and `expected_tool` values, at construction and again at the start of every `verify_proposal` call.
 
 ### Compatibility
 
 - Python MCP audit consumers must replace the previously emitted post-allow second `block` with the dedicated execution-error event, and recognize the changed MCP-specific public codes. Pre-dispatch blocking, hook-abort behavior and success envelopes remain unchanged. These codes and the new event are integration-local; no core error enum, PIC/1.0 wire/schema, evidence contract or conformance vector changes. A failed tool may already have caused external side effects; do not automatically retry.
+- A proposal whose declared `impact` differs from the operator's mapping for the dispatched tool now blocks with `PIC_VERIFIER_FAILED`. Producers must declare the impact class the operator assigned to that tool.
+- A proposal with a tool-binding mismatch plus an evidence or causal failure now returns `PIC_TOOL_BINDING_MISMATCH`, where it previously returned `PIC_EVIDENCE_REQUIRED`, `PIC_EVIDENCE_FAILED` or `PIC_VERIFIER_FAILED`.
+- A policy containing an impact value outside the PIC/1.0 enum, and `PipelineOptions` constructed with conflicting tool names, now raise `ValueError`. A policy file with a misspelled impact therefore fails at load time.
+- `PipelineOptions` whose tool names conflict at call time produce a failed result with `PIC_INTERNAL_ERROR` and the fixed message "Invalid PIC verifier configuration". The configuration recheck rejects the verification before evidence processing, hooks, or tool dispatch. This is an operator configuration error: retrying with unchanged configuration cannot succeed.
+- No new error codes, proposal fields, JSON-schema changes, signed-attestation byte-format changes, or conformance-vector changes are introduced. Verification behavior is tightened as described above.
 
 
 ## [0.9.1] - 2026-10-14

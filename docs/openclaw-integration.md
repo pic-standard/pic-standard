@@ -195,9 +195,9 @@ impact classifications:
 }
 ```
 
-- `impact_by_tool`: maps tool names to impact class strings (lowercase)
+- `impact_by_tool`: maps tool names to impact class strings (lowercase). A proposal for a mapped tool must declare exactly that impact, or it is blocked with `PIC_VERIFIER_FAILED`. An impact value outside the PIC/1.0 enum is rejected when the policy is loaded.
 - `require_pic_for_impacts`: which impact classes require a valid `__pic` proposal
-- `require_evidence_for_impacts`: which impact classes require verified evidence
+- `require_evidence_for_impacts`: which impact classes require verified evidence when evidence verification is enabled. It does not enable evidence verification itself.
 
 Tools not in `impact_by_tool` or mapped to unlisted impacts pass through
 without PIC verification.

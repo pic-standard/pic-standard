@@ -99,7 +99,7 @@ application-level decision.
 | `PIC_EVIDENCE_REQUIRED` | No. Attach evidence appropriate to the impact. |
 | `PIC_EVIDENCE_FAILED` | No. Fix the failing evidence artifact. |
 | `PIC_POLICY_VIOLATION` | No. Fix the policy or the action scope. |
-| `PIC_INTERNAL_ERROR` | Yes. Indicates a transient guard-side condition; safe to retry. |
+| `PIC_INTERNAL_ERROR` | Depends on the cause. A transient internal failure may succeed on retry; invalid verifier configuration will not (see per-code notes). |
 
 ---
 
@@ -235,10 +235,13 @@ fix is to issue genuinely different identifiers.
 parsed successfully but violated a PIC contract rule: the
 `ActionProposal` model rejected it (pydantic validation),
 `verify_causal_contract` found a high-impact action without trusted
-provenance evidence, or a similar structural rule violation.
+provenance evidence, the declared `impact` differs from the
+operator's mapping for the dispatched tool, or a similar structural
+rule violation.
 
-**Where raised:** `pipeline._instantiate_action_proposal`, and
-implicitly by any `verify_causal_contract` violation.
+**Where raised:** `pipeline._verify_impact_binding`,
+`pipeline._instantiate_action_proposal`, and implicitly by any
+`verify_causal_contract` violation.
 
 **HTTP status:** HTTP 200 with pipeline decision envelope.
 
@@ -417,18 +420,36 @@ not raised in the shared `pipeline.verify_proposal` today.
 
 **Value:** `"PIC_INTERNAL_ERROR"`.
 
-**Meaning:** an unexpected exception occurred in the guard itself,
-not in the proposal or its evidence. Bug in a helper, misconfigured
-dependency, filesystem transient, etc.
+**Meaning:** an internal verifier or integration condition, not a
+fault in the proposal or its evidence. Several causes share this
+code:
 
-**Where raised:** `pipeline.verify_proposal`'s outer `except Exception` catch and the HTTP bridge's outer exception handler.
+- an unexpected exception in the guard (bug in a helper,
+  misconfigured dependency, filesystem transient);
+- an invalid verifier configuration detected at call time, currently
+  `PipelineOptions` whose `tool_name` and `expected_tool` are both
+  set and differ. The message is "Invalid PIC verifier
+  configuration". The configuration recheck rejects the verification
+  before evidence processing, hooks, or tool dispatch;
+- an integration-level failure reported under this code, such as a
+  failed MCP pre-execution hook (see
+  [`mcp-integration.md`](mcp-integration.md)).
+
+**Where raised:** `pipeline.verify_proposal` (the configuration
+recheck at the start of the call and the outer `except Exception`
+catch), the HTTP bridge's outer exception handler, and the MCP
+guards' pre-execution hook failure path.
 
 **HTTP status:** HTTP 200 with pipeline decision envelope.
 
-**Retryable:** yes. `PIC_INTERNAL_ERROR` is treated as a transient
-guard-side condition. Callers may safely retry with the same
-request. If the same request produces the same code repeatedly, the
-guard is misconfigured or crashed and needs operator attention.
+**Retryable:** depends on the cause. Invalid verifier configuration
+persists until corrected; retrying with unchanged configuration
+cannot succeed. A transient internal failure may succeed on retry,
+but this code alone does not establish that repeating the
+surrounding operation is safe. Clients should bound retries and use
+the integration's dispatch state and idempotency guarantees when
+deciding whether to repeat an operation. They MUST NOT infer
+authorization from an error.
 
 **Example:**
 

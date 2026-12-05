@@ -207,6 +207,41 @@ attacks (T1) and hallucination-to-financial-loss attacks (T2) in
 [`RFC-0001 §Threat Model`](RFC-0001-pic-standard.md#threat-model)
 from triggering high-impact actions without verifiable evidence.
 
+### 5.3 Impact binding to operator classification
+
+An Action Proposal's `impact` is declared by the proposal author and
+is therefore untrusted input. Operator policy MAY classify tools by
+impact class (§11).
+
+When the operator's policy explicitly assigns an impact class to a
+tool, and the caller supplies that tool as execution context (the
+tool about to be dispatched), implementations MUST compare the
+proposal's `impact` with the assigned class using exact string
+equality and MUST reject a proposal whose `impact` differs with
+`PIC_VERIFIER_FAILED` (see §9).
+
+- Impact classes are categories, not a severity order.
+  Implementations MUST NOT treat one class as satisfying another.
+- Implementations MUST NOT replace the declared `impact` with the
+  operator's class and continue. A signed attestation binds the
+  declared value, so the proposal, its attestation, the operator's
+  classification and the execution boundary have to agree.
+- A tool that policy explicitly maps to a value outside the §5.1
+  enum matches no proposal and MUST be rejected. Implementations
+  SHOULD reject such a configuration when it is loaded.
+- Execution context MUST come from the caller's dispatch site.
+  Implementations MUST NOT derive it from the proposal.
+
+When no policy is configured, the policy does not map the tool, or
+no execution context is supplied, this rule does not apply and the
+declared `impact` is used. Correct classification in those cases is
+the operator's and caller's responsibility.
+
+**Rationale (Informative).** Without this rule a proposal could
+declare `read` for a tool the operator classified as `money` and
+avoid the causal-taint check of §5.2, which is evaluated on the
+proposal's own `impact`.
+
 ---
 
 ## 6. Provenance & Trust Model
@@ -362,6 +397,9 @@ Required invariants:
   duplicate `provenance[].id` values with `PIC_DUPLICATE_ID`.
 - **Tool-binding check** (§7), when `expected_tool` is configured.
   Mismatch MUST be rejected with `PIC_TOOL_BINDING_MISMATCH`.
+- **Impact-binding check** (§5.3), when operator policy maps the
+  tool supplied as execution context. Mismatch MUST be rejected
+  with `PIC_VERIFIER_FAILED`.
 - **Trust sanitization** (§10), when `strict_trust=True`.
 - **Authority-bearing evidence-driven trust upgrade**, delegated to
   `PIC-Evidence` (per
@@ -551,6 +589,15 @@ that was exceeded, whether proposal size / count limits or the
 evaluation time budget. `PIC_INTERNAL_ERROR` is a defensive
 catch-all; `PIC_POLICY_VIOLATION` is reserved for downstream
 adapters.
+
+An invalid verifier configuration is not a proposal failure and has
+no position in this ordering. A verifier that is given contradictory
+execution context (for example, two different names for the tool
+being dispatched) MUST fail closed. The reference implementation
+reports `PIC_INTERNAL_ERROR` before examining the proposal.
+
+An impact-binding mismatch (§5.3) is reported as
+`PIC_VERIFIER_FAILED` and takes that code's position.
 
 This precedence resolves `OQ-CORE-001` (see Appendix C); the
 `PIC_DUPLICATE_ID` position is added in v0.9.0a2 (§9.1).

@@ -213,13 +213,46 @@ def _reject_duplicate_provenance_ids(proposal: Dict[str, Any]) -> None:
 
 
 # ------------------------------------------------------------------
+# Operator configuration checks (shared by construction and runtime)
+# ------------------------------------------------------------------
+
+_CONFIG_ERROR_MESSAGE = "Invalid PIC verifier configuration"
+
+
+def _tool_context_error(tool_name: Optional[str], expected_tool: Optional[str]) -> Optional[str]:
+    """Describe a contradictory tool context, or return None when it is consistent.
+
+    ``tool_name`` and ``expected_tool`` both name the tool the caller is
+    about to dispatch. If both are non-empty they must be equal; otherwise
+    policy impact would be resolved for one tool while binding is enforced
+    against another. Single source of truth for
+    ``PipelineOptions.__post_init__`` (raises ``ValueError``) and for
+    ``verify_proposal`` (returns a failed ``PipelineResult``).
+    """
+    if tool_name and expected_tool and tool_name != expected_tool:
+        return (
+            "PipelineOptions.tool_name and expected_tool must be equal when both are set "
+            f"(got tool_name={tool_name!r}, expected_tool={expected_tool!r})"
+        )
+    return None
+
+
+# ------------------------------------------------------------------
 # Pipeline input / output types
 # ------------------------------------------------------------------
 
 
 @dataclass
 class PipelineOptions:
-    """Configuration for a single ``verify_proposal()`` call."""
+    """Configuration for a single ``verify_proposal()`` call.
+
+    ``tool_name`` and ``expected_tool`` must agree when both are set. This is
+    checked at construction (``ValueError``) and again at the start of every
+    ``verify_proposal()`` call (failed result), so a mutation between
+    construction and the call is caught. Callers MUST NOT modify an options
+    object or its ``policy`` while a ``verify_proposal()`` call that uses
+    them is in progress; that case is not detected.
+    """
 
     tool_name: Optional[str] = None  # tool being invoked (used for binding + impact resolution)
     expected_tool: Optional[str] = None  # tool binding enforcement (usually == tool_name)
@@ -235,6 +268,14 @@ class PipelineOptions:
     strict_trust: bool = True  # secure default (v0.9.0a2+); sanitize inbound trust to "untrusted"
 
     def __post_init__(self) -> None:
+        # tool_name and expected_tool both describe the tool the caller is
+        # about to dispatch. If both are set they must agree; otherwise the
+        # policy impact would be resolved for one tool while binding is
+        # enforced against another.
+        context_problem = _tool_context_error(self.tool_name, self.expected_tool)
+        if context_problem is not None:
+            raise ValueError(context_problem)
+
         # Fire PICLegacyTrustModeWarning on every explicit legacy opt-in.
         # Since the default is True, any strict_trust=False here is by
         # definition an explicit legacy opt-in by the caller.
@@ -283,21 +324,91 @@ def _instantiate_action_proposal(
 
 
 def _verify_tool_binding(
-    ap: ActionProposal,
-    expected_tool: str,
+    proposal: Dict[str, Any],
+    expected_tool: Optional[str],
 ) -> Optional[PICError]:
-    """Enforce tool binding. Returns None on success, PICError on mismatch."""
-    try:
-        ap.verify_with_context(expected_tool=expected_tool)
+    """Enforce tool binding. Returns None on success, PICError on mismatch.
+
+    Exact string equality between ``proposal.action.tool`` and
+    ``expected_tool`` per docs/spec-core.md §7.1: no trimming,
+    case-folding or normalization. Runs on the schema-validated proposal
+    dict, before evidence verification and ``ActionProposal``
+    construction, so that ``PIC_TOOL_BINDING_MISMATCH`` takes the
+    precedence position docs/spec-core.md §9.2 assigns it. An absent or
+    empty ``expected_tool`` skips the check (caller's responsibility).
+    """
+    if not expected_tool:
         return None
-    except Exception as e:
-        msg = str(e) or "Tool binding mismatch"
-        details = {"expected": expected_tool, "error": msg} if _debug_enabled() else None
-        return PICError(
-            code=PICErrorCode.TOOL_BINDING_MISMATCH,
-            message="Tool binding mismatch",
-            details=details,
+
+    action = proposal.get("action")
+    tool = action.get("tool") if isinstance(action, dict) else None
+    if not isinstance(tool, str) or not tool:
+        msg = "Contract Violation: proposal.action.tool must be a non-empty string"
+    elif tool != expected_tool:
+        msg = (
+            f"Contract Violation: Tool binding mismatch (proposal.action.tool={tool!r} "
+            f"but actual tool={expected_tool!r})."
         )
+    else:
+        return None
+
+    details = {"expected": expected_tool, "error": msg} if _debug_enabled() else None
+    return PICError(
+        code=PICErrorCode.TOOL_BINDING_MISMATCH,
+        message="Tool binding mismatch",
+        details=details,
+    )
+
+
+def _verify_impact_binding(
+    proposal: Dict[str, Any],
+    opts: PipelineOptions,
+) -> Optional[PICError]:
+    """Enforce impact binding. Returns None on success, PICError on mismatch.
+
+    When operator policy maps the tool being invoked to an impact class,
+    the proposal's self-declared ``impact`` MUST equal that class. Without
+    this check a proposal could declare a low impact (for example
+    ``read``) for a tool the operator classified as ``money`` and skip
+    the causal contract, which is evaluated on the proposal's own
+    ``impact`` field.
+
+    Comparison is exact string equality; impact classes are categories,
+    not a severity order. "Mapped" means the tool is a key of
+    ``policy.impact_by_tool``: a mapped tool whose configured value is
+    empty or otherwise invalid can match no proposal and therefore
+    blocks. The check needs execution context from the caller
+    (``tool_name`` or ``expected_tool``); without it, or for a tool the
+    policy does not map, the proposal-declared impact is kept.
+    """
+    tool_for_policy = opts.tool_name or opts.expected_tool
+    if not opts.policy or not tool_for_policy:
+        return None
+    if tool_for_policy not in opts.policy.impact_by_tool:
+        return None
+
+    policy_impact: Any = opts.policy.impact_by_tool[tool_for_policy]
+    if hasattr(policy_impact, "value"):
+        policy_impact = policy_impact.value
+
+    proposal_impact = proposal.get("impact")
+    if isinstance(policy_impact, str) and policy_impact and proposal_impact == policy_impact:
+        return None
+
+    details = (
+        {
+            "tool": tool_for_policy,
+            "policy_impact": policy_impact,
+            "proposal_impact": proposal_impact,
+        }
+        if _debug_enabled()
+        else None
+    )
+    return PICError(
+        code=PICErrorCode.VERIFIER_FAILED,
+        message="Proposal impact does not match operator policy for this tool",
+        details=details,
+    )
 
 
 # ------------------------------------------------------------------
@@ -492,16 +603,18 @@ def verify_proposal(
     Run the full PIC verification pipeline.
 
     Pipeline steps (in order):
+      0.  Operator configuration recheck (tool context consistency)
       1.  Limits check (skip if ``options.limits`` is None)
       2.  JSON Schema validation
       3.  Resolve impact (policy + proposal, falls back to expected_tool)
+      3b. Tool binding (exact equality; skip if ``expected_tool`` is None or empty)
       4.  Determine whether evidence verification will actually run
       5.  Emit migration warning if legacy self-asserted trust would be accepted
       6.  Build working proposal (sanitize trust when ``strict_trust=True``)
       7.  Optional evidence verification + trust upgrade
+      7b. Impact binding (proposal impact must equal policy impact for a mapped tool)
       8.  Final ``ActionProposal`` instantiation (pydantic + PIC rules)
-      9.  Tool binding via ``verify_with_context`` (skip if ``expected_tool`` is None)
-     10.  Time budget check
+      9.  Time budget check
 
     Returns ``PipelineResult`` — **never raises**.
     """
@@ -515,6 +628,25 @@ def verify_proposal(
         return PipelineResult(ok=False, error=err, impact=impact, eval_ms=_elapsed_ms())
 
     try:
+        # 0. Operator configuration recheck. PipelineOptions validates this at
+        # construction; it is repeated here because the options object is
+        # mutable. This is an operator configuration error, not a proposal
+        # failure: it is reported as PIC_INTERNAL_ERROR, outside the
+        # docs/spec-core.md §9.2 proposal-failure ordering, and before any
+        # proposal content is examined.
+        context_problem = _tool_context_error(opts.tool_name, opts.expected_tool)
+        if context_problem is not None:
+            log.error("PIC verifier configuration error: %s", context_problem)
+            return _fail(
+                PICError(
+                    code=PICErrorCode.INTERNAL_ERROR,
+                    message=_CONFIG_ERROR_MESSAGE,
+                    details=(
+                        {"configuration_error": context_problem} if _debug_enabled() else None
+                    ),
+                )
+            )
+
         # 1. Limits check
         if opts.limits is not None:
             _enforce_limits(proposal, opts.limits)
@@ -561,6 +693,13 @@ def verify_proposal(
         # 3. Resolve impact
         impact = _resolve_impact(proposal, opts)
         tool_for_policy = opts.tool_name or opts.expected_tool
+
+        # 3b. Tool binding. Checked here, before evidence verification and
+        # the causal contract, per the docs/spec-core.md §9.2 precedence
+        # order (schema, duplicate IDs, tool binding, evidence, verifier).
+        bind_err = _verify_tool_binding(proposal, opts.expected_tool)
+        if bind_err is not None:
+            return _fail(bind_err, impact=impact)
 
         # 4. Determine whether evidence verification will actually run
         should_verify, _ = _should_verify_evidence(
@@ -609,18 +748,20 @@ def verify_proposal(
             if upgraded is not None:
                 final_proposal = upgraded
 
+        # 7b. Impact binding: the proposal's declared impact must equal the
+        # operator policy's impact for this tool, when policy maps the tool.
+        # Reported as PIC_VERIFIER_FAILED, the same precedence position as
+        # the causal contract in docs/spec-core.md §9.2.
+        impact_err = _verify_impact_binding(final_proposal, opts)
+        if impact_err is not None:
+            return _fail(impact_err, impact=impact)
+
         # 8. Final semantic validation from finalized trust state
         ap, err = _instantiate_action_proposal(final_proposal)
         if err is not None:
             return _fail(err, impact=impact)
 
-        # 9. Tool binding
-        if opts.expected_tool is not None:
-            bind_err = _verify_tool_binding(ap, opts.expected_tool)  # type: ignore[arg-type]
-            if bind_err is not None:
-                return _fail(bind_err, impact=impact)
-
-        # 10. Time budget check (effective budget: explicit > limits.max_eval_ms)
+        # 9. Time budget check (effective budget: explicit > limits.max_eval_ms)
         eval_ms = _elapsed_ms()
         effective_budget_ms = opts.time_budget_ms
         if effective_budget_ms is None and opts.limits is not None:

@@ -1,7 +1,20 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, Optional, Set
+from typing import Any, Dict, Optional, Set
+
+from pic_standard.verifier import ImpactClass
+
+_VALID_IMPACTS = frozenset(i.value for i in ImpactClass)
+
+
+def _check_impact(value: Any, *, where: str) -> None:
+    """Raise ValueError unless ``value`` names a PIC/1.0 impact class."""
+    impact = value.value if isinstance(value, ImpactClass) else value
+    if not isinstance(impact, str) or impact not in _VALID_IMPACTS:
+        raise ValueError(
+            f"Invalid impact {value!r} in {where}; expected one of {sorted(_VALID_IMPACTS)}"
+        )
 
 
 @dataclass
@@ -24,6 +37,17 @@ class PICPolicy:
     require_evidence_for_impacts: Set[str] = field(
         default_factory=lambda: {"money", "privacy", "irreversible"}
     )
+
+    def __post_init__(self) -> None:
+        # Fail at configuration time: a misspelled impact (for example
+        # "mony") would otherwise never match and silently disable the
+        # rule it was meant to configure.
+        for tool, impact in self.impact_by_tool.items():
+            _check_impact(impact, where=f"impact_by_tool[{tool!r}]")
+        for impact in self.require_pic_for_impacts:
+            _check_impact(impact, where="require_pic_for_impacts")
+        for impact in self.require_evidence_for_impacts:
+            _check_impact(impact, where="require_evidence_for_impacts")
 
     def get_tool_impact(
         self, tool_name: str, proposal_impact: Optional[str] = None

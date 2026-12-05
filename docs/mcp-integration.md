@@ -334,6 +334,14 @@ Policy is loaded from `pic_policy.json` (see `pic_policy.example.json` in the re
 }
 ```
 
+`require_evidence_for_impacts` controls the evidence requirement when evidence verification is enabled. It does not enable evidence verification itself.
+
+**Valid impacts.** Every impact value must be one of `read`, `write`, `external`, `compute`, `money`, `privacy` or `irreversible`, in lowercase. Any other value in `impact_by_tool`, `require_pic_for_impacts` or `require_evidence_for_impacts` raises `ValueError` when the policy is constructed or loaded, so a misspelled impact stops the guard at startup.
+
+**Impact binding.** When a tool is listed in `impact_by_tool`, a proposal for that tool must declare exactly that impact. A proposal declaring any other class is blocked with `PIC_VERIFIER_FAILED`, even if it carries a valid signature. Impact classes are categories, not a severity order.
+
+**Execution context.** The guards pass the wrapped tool's name to the verifier for you, as both `tool_name` and `expected_tool`. If you call `verify_proposal` directly from a dispatching integration, supply both with the name of the tool actually being dispatched. `tool_name` alone enables the policy lookup, and therefore impact binding, but does not enable the separate tool-binding check; that check runs only when `expected_tool` is set. Without either, the policy mapping cannot be applied. When both are set they must be equal: conflicting values raise `ValueError` at construction and produce a `PIC_INTERNAL_ERROR` result at call time, before evidence processing, hooks, or tool dispatch. Do not modify a `PipelineOptions` or `PICPolicy` object while a verification that uses it is in progress.
+
 If no PIC proposal is provided and the tool is not policy-gated as requiring PIC, the call passes through. If a PIC proposal is present, it is always verified regardless of policy.
 
 ---
