@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from enum import Enum
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, ClassVar, Dict, FrozenSet, List, Optional
 
 from pydantic import BaseModel, model_validator
 
@@ -40,12 +40,15 @@ class ActionProposal(BaseModel):
     action: Dict[str, Any]
 
     # Impacts which require at least one claim referencing TRUSTED provenance evidence.
-    # This aligns with your stated gap: privacy should be enforced too.
-    HIGH_IMPACT: Set[ImpactClass] = {
-        ImpactClass.MONEY,
-        ImpactClass.IRREVERSIBLE,
-        ImpactClass.PRIVACY,
-    }
+    # A class-level constant, not a model field: it is part of the protocol
+    # (docs/spec-core.md §5.1) and MUST NOT be settable from proposal input.
+    HIGH_IMPACT: ClassVar[FrozenSet[ImpactClass]] = frozenset(
+        {
+            ImpactClass.MONEY,
+            ImpactClass.IRREVERSIBLE,
+            ImpactClass.PRIVACY,
+        }
+    )
 
     @model_validator(mode="after")
     def verify_causal_contract(self) -> "ActionProposal":

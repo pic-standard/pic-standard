@@ -86,3 +86,45 @@ def test_verify_with_context_rejects_whitespace_normalization(
     ap = ActionProposal(**proposal)
     with pytest.raises(ValueError, match="Tool binding mismatch"):
         ap.verify_with_context(expected_tool=expected_tool)
+
+
+# ---------------------------------------------------------------------------
+# HIGH_IMPACT is a protocol constant, not proposal input
+# ---------------------------------------------------------------------------
+
+
+def _untrusted(impact: str) -> dict:
+    return {
+        "protocol": "PIC/1.0",
+        "intent": "Do the thing",
+        "impact": impact,
+        "provenance": [{"id": "web_page", "trust": "untrusted"}],
+        "claims": [{"text": "Do it now", "evidence": ["web_page"]}],
+        "action": {"tool": "some.tool", "args": {}},
+    }
+
+
+@pytest.mark.parametrize("impact", ["money", "privacy", "irreversible"])
+@pytest.mark.parametrize("override", [[], set(), ["read"], None])
+def test_high_impact_cannot_be_overridden_from_input(impact, override):
+    with pytest.raises(ValueError):
+        ActionProposal(**_untrusted(impact), HIGH_IMPACT=override)
+
+
+def test_high_impact_is_not_a_model_field():
+    assert "HIGH_IMPACT" not in ActionProposal.model_fields
+    ap = ActionProposal(**_untrusted("read"))
+    assert "HIGH_IMPACT" not in ap.model_dump()
+
+
+def test_high_impact_is_an_immutable_class_constant():
+    assert isinstance(ActionProposal.HIGH_IMPACT, frozenset)
+    assert {i.value for i in ActionProposal.HIGH_IMPACT} == {"money", "privacy", "irreversible"}
+    with pytest.raises(AttributeError):
+        ActionProposal.HIGH_IMPACT.add("read")  # type: ignore[attr-defined]
+
+
+def test_high_impact_cannot_be_set_on_an_instance():
+    ap = ActionProposal(**_untrusted("read"))
+    with pytest.raises((AttributeError, ValueError)):
+        ap.HIGH_IMPACT = frozenset()
