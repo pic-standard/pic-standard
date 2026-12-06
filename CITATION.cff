@@ -13,8 +13,8 @@ url: "https://github.com/pic-standard/pic-standard"
 repository-artifact: "https://pypi.org/project/pic-standard/"
 license: "Apache-2.0"
 
-version: "0.9.2"
-date-released: "2026-12-05"
+version: "0.10.0"
+date-released: "2026-12-06"
 
 identifiers:
   - type: doi
