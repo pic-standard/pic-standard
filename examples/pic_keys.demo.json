@@ -1,5 +1,9 @@
 {
+    "_comment": "DEMONSTRATION KEYS ONLY. These long-lived fixtures are for static demonstrations only. The generator (examples/_gen_sig_example.py) does not persist private keys. Neither the keys nor the example approvals are suitable for production trust.",
     "trusted_keys": {
-        "demo_signer_v1": "u1esUbs/ZYS3PTPMIxiwsh47pyCUAv5VgzrmjEKbw6k="
+        "demo_signer_v2": {
+            "public_key": "5R8O9VT92Y0tstiAoKMNXu76tT/tH+0adAvOxGyDmgA=",
+            "expires_at": "2099-01-01T00:00:00Z"
+        }
     }
 }

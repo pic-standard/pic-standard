@@ -19,6 +19,11 @@ def test_evidence_verify_mixed_hash_and_sig(monkeypatch, tmp_path: Path):
     This asserts:
       - hash evidence is verified against examples/artifacts/...
       - sig evidence is verified using a temp keyring file via PIC_KEYS_PATH
+
+    The signature in examples/financial_sig_ok.json is a canonical attestation,
+    which is bound to its own proposal. The test therefore keeps that proposal
+    and adds the hash entry to it; a bare ``{"evidence": [...]}`` dict would
+    have nothing for the attestation to bind to.
     """
     if importlib.util.find_spec("cryptography") is None:
         pytest.skip("cryptography not installed; signature evidence requires it")
@@ -37,18 +42,18 @@ def test_evidence_verify_mixed_hash_and_sig(monkeypatch, tmp_path: Path):
     assert sig_ev.get("type") == "sig"
 
     # Provide the signer key via a temp keyring file to keep tests hermetic.
-    # This must match the key used for examples/financial_sig_ok.json.
+    # The key is read from the demo keyring so it always matches the key that
+    # signed examples/financial_sig_ok.json.
+    demo_keyring = _load_json(repo_root / "pic_keys.example.json")
+    key_id = sig_ev["key_id"]
     keyring_path = tmp_path / "pic_keys.test.json"
     keyring_path.write_text(
-        json.dumps(
-            {"trusted_keys": {"demo_signer_v1": "u1esUbs/ZYS3PTPMIxiwsh47pyCUAv5VgzrmjEKbw6k="}},
-            indent=2,
-        ),
+        json.dumps({"trusted_keys": {key_id: demo_keyring["trusted_keys"][key_id]}}, indent=2),
         encoding="utf-8",
     )
     monkeypatch.setenv("PIC_KEYS_PATH", str(keyring_path))
 
-    proposal = {"evidence": [hash_ev, sig_ev]}
+    proposal = dict(sig_ok, evidence=[hash_ev, sig_ev])
 
     es = EvidenceSystem()
     report = es.verify_all(proposal, base_dir=examples_dir)

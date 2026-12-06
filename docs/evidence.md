@@ -109,11 +109,13 @@ Expected output:
 
 ```text
 ✅ Schema valid
-✅ Evidence approval_123: signature verified (key_id='demo_signer_v1')
+✅ Evidence approval_123: signature verified (key_id='demo_signer_v2')
 ✅ Evidence verification passed
 ```
 
-Tampered example (expected fail):
+Tampered example (expected fail). The signature is genuine, but the action was
+changed from $500 to $600 after it was signed, so the attestation no longer
+matches the proposal:
 
 ```bash
 pic-cli evidence-verify examples/failing/financial_sig_bad.json
@@ -123,7 +125,7 @@ Expected output:
 
 ```text
 ✅ Schema valid
-❌ Evidence approval_123: signature invalid (key_id='demo_signer_v1')
+❌ Evidence approval_123: args_digest mismatch (key_id='demo_signer_v2')
 ❌ Evidence verification failed
 ```
 
