@@ -10,32 +10,79 @@ from pic_standard.policy import PICPolicy
 DEFAULT_FILENAMES = ("pic_policy.json", "pic_policy.local.json")
 
 
-def _coerce_set(value: Any) -> set[str]:
+#: Top-level keys accepted in a policy document. Anything else is rejected,
+#: so a misspelled key (for example ``impact_by_tools``) fails at load time
+#: and cannot silently leave the policy empty.
+POLICY_KEYS = frozenset(
+    {"impact_by_tool", "require_pic_for_impacts", "require_evidence_for_impacts"}
+)
+
+
+def _string_set(value: Any, *, field: str) -> set[str]:
+    """Parse a set-like policy field. Values are validated, never coerced.
+
+    In a policy file the value is a JSON array. Programmatic callers may
+    also pass a Python list, tuple or set. In every case each item must be
+    a string.
+    """
     if value is None:
         return set()
-    if isinstance(value, (list, tuple, set)):
-        return {str(x) for x in value}
-    raise ValueError("Expected a list for set-like policy fields")
+    if not isinstance(value, (list, tuple, set)):
+        raise ValueError(
+            f"{field} must be a JSON array (or a Python list, tuple or set) of impact class strings"
+        )
+    for item in value:
+        if not isinstance(item, str):
+            raise ValueError(
+                f"{field} must contain only strings, got {type(item).__name__}: {item!r}"
+            )
+    return set(value)
 
 
 def policy_from_dict(data: Dict[str, Any]) -> PICPolicy:
-    impact_by_tool = data.get("impact_by_tool") or {}
+    """Build a ``PICPolicy`` from a parsed policy document.
+
+    Parsing is strict: unknown top-level keys, wrong types and invalid
+    impact classes raise ``ValueError``. Values are never coerced to
+    strings.
+
+    ``require_*`` fields are JSON arrays in a policy file; a Python list,
+    tuple or set is also accepted from programmatic callers. One deliberate
+    leniency is kept: a ``require_*`` field that is absent, null or empty
+    falls back to the default set (``money``, ``privacy``,
+    ``irreversible``), which fails safe.
+    """
+    if not isinstance(data, dict):
+        raise ValueError("Policy must be a JSON object")
+
+    unknown = sorted(str(k) for k in data if k not in POLICY_KEYS)
+    if unknown:
+        raise ValueError(f"Unknown policy key(s): {unknown}. Allowed keys: {sorted(POLICY_KEYS)}")
+
+    impact_by_tool = data.get("impact_by_tool")
+    if impact_by_tool is None:
+        impact_by_tool = {}
     if not isinstance(impact_by_tool, dict):
         raise ValueError("impact_by_tool must be a JSON object mapping tool->impact")
+    for tool, impact in impact_by_tool.items():
+        if not isinstance(tool, str) or not tool:
+            raise ValueError(f"impact_by_tool keys must be non-empty tool name strings: {tool!r}")
+        if not isinstance(impact, str):
+            raise ValueError(
+                f"impact_by_tool[{tool!r}] must be an impact class string, "
+                f"got {type(impact).__name__}"
+            )
 
-    require_pic_for_impacts = _coerce_set(data.get("require_pic_for_impacts")) or {
-        "money",
-        "privacy",
-        "irreversible",
-    }
-    require_evidence_for_impacts = _coerce_set(data.get("require_evidence_for_impacts")) or {
-        "money",
-        "privacy",
-        "irreversible",
-    }
+    require_pic_for_impacts = _string_set(
+        data.get("require_pic_for_impacts"), field="require_pic_for_impacts"
+    ) or {"money", "privacy", "irreversible"}
+    require_evidence_for_impacts = _string_set(
+        data.get("require_evidence_for_impacts"), field="require_evidence_for_impacts"
+    ) or {"money", "privacy", "irreversible"}
 
+    # PICPolicy validates that every impact value is a PIC/1.0 impact class.
     return PICPolicy(
-        impact_by_tool={str(k): str(v) for k, v in impact_by_tool.items()},
+        impact_by_tool=dict(impact_by_tool),
         require_pic_for_impacts=require_pic_for_impacts,
         require_evidence_for_impacts=require_evidence_for_impacts,
     )

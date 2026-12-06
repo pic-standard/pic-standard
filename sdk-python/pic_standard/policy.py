@@ -43,6 +43,10 @@ class PICPolicy:
         # "mony") would otherwise never match and silently disable the
         # rule it was meant to configure.
         for tool, impact in self.impact_by_tool.items():
+            if not isinstance(tool, str) or not tool:
+                raise ValueError(
+                    f"impact_by_tool keys must be non-empty tool name strings: {tool!r}"
+                )
             _check_impact(impact, where=f"impact_by_tool[{tool!r}]")
         for impact in self.require_pic_for_impacts:
             _check_impact(impact, where="require_pic_for_impacts")

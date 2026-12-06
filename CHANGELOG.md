@@ -11,6 +11,7 @@ https://semver.org/
 
 - Keyrings in the minimal format (key IDs at the top level, no `trusted_keys` wrapper) now honour `revoked_keys`. Previously that entry was ignored in this format, so a key listed as revoked kept verifying. In every format, an absent or null `revoked_keys` entry means no revocations; any other value that is not a list of strings, and a `trusted_keys` entry that is not an object, is rejected with `KeyRingError`.
 - `ActionProposal.HIGH_IMPACT` is now a class-level constant (`ClassVar[frozenset]`) and no longer a model field. Code constructing `ActionProposal` directly could previously pass `HIGH_IMPACT` and change which impacts require trusted evidence; the shared pipeline was not affected because the proposal schema rejects unknown root fields. `HIGH_IMPACT` no longer appears in `model_dump()` output.
+- Policy documents are parsed strictly. Unknown top-level keys (for example `impact_by_tools`), wrong types and non-string values are rejected with `ValueError` when the policy is loaded, instead of being ignored or coerced to strings. Tool names in `impact_by_tool` must be non-empty strings. An absent, null or empty `require_pic_for_impacts` or `require_evidence_for_impacts` list still falls back to the default set; that behaviour is unchanged.
 
 ## [0.9.2] - 2026-12-05
 
