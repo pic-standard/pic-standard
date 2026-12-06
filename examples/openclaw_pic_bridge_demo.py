@@ -4,29 +4,52 @@ OpenClaw PIC Bridge Demo
 
 End-to-end demonstration of the PIC HTTP bridge used by the OpenClaw plugin.
 
-Starts a PIC bridge server on a random port, then fires four HTTP requests
-to show allow / block / fail-closed behaviour:
+Starts a PIC bridge server on a random local port, then sends six HTTP
+requests to show allow / block / fail-closed behaviour:
 
-  1. Trusted money proposal     → ALLOWED
-  2. Untrusted money proposal   → BLOCKED (provenance)
-  3. Tool-binding mismatch      → BLOCKED (binding)
-  4. Missing __pic on high-impact → BLOCKED (no proposal)
+  1. Signature-backed money proposal        -> ALLOWED
+  2. Signed approval, action changed after  -> BLOCKED (PIC_EVIDENCE_FAILED)
+  3. Self-declared trusted, no evidence     -> BLOCKED (PIC_EVIDENCE_REQUIRED)
+  4. Tool-binding mismatch                  -> BLOCKED (PIC_TOOL_BINDING_MISMATCH)
+  5. Missing __pic on a high-impact tool    -> BLOCKED (PIC_INVALID_REQUEST)
+  6. Tool not mapped in the policy          -> BLOCKED (PIC_POLICY_VIOLATION)
 
-Run::
+Scenarios 1 to 3 are the point of the demo. A proposal cannot make its own
+provenance trusted by writing "trust": "trusted" (scenario 3). Under the
+strict-trust default, trust comes only from evidence the verifier can
+check. Scenario 1 carries a canonical PIC-ATT/1.0 attestation signed by a
+key in the demo keyring, so the verifier upgrades the provenance entry
+itself. The attestation is bound to the action it approves, so the same
+kind of approval attached to a changed action is rejected (scenario 2).
+
+The bridge is configured the way an operator configures it: a policy that
+maps the tool, evidence verification switched on, and a keyring selected
+with the PIC_KEYS_PATH environment variable. This script sets that variable
+for its own process only and restores it afterwards.
+
+Scenarios 1 and 2 use the committed fixtures examples/financial_sig_ok.json
+and examples/failing/financial_sig_bad.json with the demo keyring
+examples/pic_keys.demo.json. The demo keys are for static demonstrations
+only and are not suitable for production trust.
+
+Run (needs the ``crypto`` extra)::
 
     python examples/openclaw_pic_bridge_demo.py
+
+Exit status is 0 only when all six scenarios produce the expected outcome.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import os
 import sys
 import threading
-import time
+import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -51,45 +74,57 @@ _setup_logger("pic_standard.http_bridge")
 
 # --- Bootstrap (run without pip install -e .) --------------------------------
 
-try:
-    import pic_standard  # noqa: F401
-except ModuleNotFoundError:
-    sdk_python = REPO_ROOT / "sdk-python"
-    if sdk_python.exists() and str(sdk_python) not in sys.path:
-        sys.path.insert(0, str(sdk_python))
-        log.info("Demo bootstrap: added %s to sys.path", sdk_python)
+# Always run against the SDK in this checkout. An older pic-standard that
+# happens to be installed must not be picked up in its place.
+SDK_DIR = REPO_ROOT / "sdk-python"
+if str(SDK_DIR) not in sys.path:
+    sys.path.insert(0, str(SDK_DIR))
 
 from pic_standard.integrations.http_bridge import PICBridgeServer
 from pic_standard.integrations.mcp_pic_guard import PICEvaluateLimits
 from pic_standard.policy import PICPolicy
 
-# --- Helpers -----------------------------------------------------------------
+# --- Configuration -----------------------------------------------------------
 
-# Build a demo policy that classifies payments_send as high-impact (money).
-# In production, this comes from pic_policy.json in the repo root.
-POLICY = PICPolicy(impact_by_tool={"payments_send": "money"})
+TOOL_NAME = "payments_send"
+SIGNED_PROPOSAL_PATH = REPO_ROOT / "examples" / "financial_sig_ok.json"
+TAMPERED_PROPOSAL_PATH = REPO_ROOT / "examples" / "failing" / "financial_sig_bad.json"
+KEYRING_PATH = REPO_ROOT / "examples" / "pic_keys.demo.json"
+
+# Operator policy: payments_send is mapped and classified as money. Any tool
+# that is not listed here is denied (scenario 6).
+POLICY = PICPolicy(impact_by_tool={TOOL_NAME: "money"})
 LIMITS = PICEvaluateLimits()
 
+# --- Helpers -----------------------------------------------------------------
 
-def _pic_proposal(
-    *,
-    tool: str,
-    params: Dict[str, Any],
-    trust: str = "trusted",
-) -> Dict[str, Any]:
-    """Build a minimal but valid __pic proposal matching proposal_schema.json."""
+
+def _load_proposal(path: Path) -> Dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _call(proposal: Dict[str, Any]) -> Dict[str, Any]:
+    """Build a verification request whose live arguments match the proposal."""
+    return {
+        "tool_name": TOOL_NAME,
+        "tool_args": {**proposal["action"]["args"], "__pic": proposal},
+    }
+
+
+def _unsigned_proposal(*, tool: str, params: Dict[str, Any]) -> Dict[str, Any]:
+    """A proposal that declares its own provenance trusted and carries no evidence."""
     return {
         "protocol": "PIC/1.0",
         "intent": "Demo: transfer funds",
         "impact": "money",
-        "provenance": [{"id": "demo_user_input", "trust": trust, "source": "demo"}],
+        "provenance": [{"id": "demo_user_input", "trust": "trusted", "source": "demo"}],
         "claims": [{"text": "User confirmed this transfer", "evidence": ["demo_user_input"]}],
         "action": {"tool": tool, "args": params},
     }
 
 
 def _http_post(url: str, body: Dict[str, Any]) -> Dict[str, Any]:
-    """Fire a POST request and return the parsed JSON response."""
+    """Send a POST request and return the parsed JSON response."""
     data = json.dumps(body).encode("utf-8")
     req = urllib.request.Request(
         url,
@@ -104,80 +139,142 @@ def _http_post(url: str, body: Dict[str, Any]) -> Dict[str, Any]:
         return json.loads(e.read())
 
 
+def _scenario(
+    base_url: str,
+    title: str,
+    body: Dict[str, Any],
+    *,
+    expect_code: Optional[str],
+) -> bool:
+    """Send one request. ``expect_code`` is the PIC error code, or None for an allow."""
+    print(f"\n--- {title} ---")
+    result = _http_post(f"{base_url}/verify", body)
+    allowed = result.get("allowed")
+    code = (result.get("error") or {}).get("code")
+    print(f"  allowed={allowed}  code={code}")
+    ok = (
+        (allowed is True and code is None)
+        if expect_code is None
+        else (allowed is False and code == expect_code)
+    )
+    if ok:
+        print("  PASS")
+    else:
+        expected = "allowed=True" if expect_code is None else f"allowed=False code={expect_code}"
+        print(f"  FAIL: expected {expected}")
+    return ok
+
+
 # --- Demo scenarios ----------------------------------------------------------
 
 
-def run_demo(base_url: str) -> None:
+def run_demo(base_url: str) -> bool:
     print("\n" + "=" * 60)
     print("  PIC HTTP Bridge Demo")
     print("=" * 60)
 
-    # 1 — Trusted money proposal → ALLOWED
-    print("\n--- Scenario 1: Trusted money proposal ---")
-    tool_params = {"amount": 100}
-    pic = _pic_proposal(tool="payments_send", params=tool_params, trust="trusted")
-    body = {"tool_name": "payments_send", "tool_args": {**tool_params, "__pic": pic}}
-    result = _http_post(f"{base_url}/verify", body)
-    print(f"  allowed={result['allowed']}  eval_ms={result['eval_ms']}")
-    assert result["allowed"] is True, f"Expected allowed=True, got error={result.get('error')}"
+    params = {"amount": 100}
 
-    # 2 — Untrusted money proposal → BLOCKED
-    print("\n--- Scenario 2: Untrusted money proposal ---")
-    pic_untrusted = _pic_proposal(tool="payments_send", params=tool_params, trust="untrusted")
-    body = {"tool_name": "payments_send", "tool_args": {**tool_params, "__pic": pic_untrusted}}
-    result = _http_post(f"{base_url}/verify", body)
-    print(f"  allowed={result['allowed']}  code={result['error']['code']}")
-    assert result["allowed"] is False, f"Expected allowed=False, got {result}"
+    results = [
+        _scenario(
+            base_url,
+            "Scenario 1: Signature-backed money proposal",
+            _call(_load_proposal(SIGNED_PROPOSAL_PATH)),
+            expect_code=None,
+        ),
+        _scenario(
+            base_url,
+            "Scenario 2: Signed approval, action changed afterwards",
+            _call(_load_proposal(TAMPERED_PROPOSAL_PATH)),
+            expect_code="PIC_EVIDENCE_FAILED",
+        ),
+        _scenario(
+            base_url,
+            "Scenario 3: Self-declared trusted, no evidence",
+            _call(_unsigned_proposal(tool=TOOL_NAME, params=params)),
+            expect_code="PIC_EVIDENCE_REQUIRED",
+        ),
+        _scenario(
+            base_url,
+            "Scenario 4: Tool-binding mismatch",
+            {
+                "tool_name": TOOL_NAME,
+                "tool_args": {
+                    **params,
+                    "__pic": _unsigned_proposal(tool="wrong_tool", params=params),
+                },
+            },
+            expect_code="PIC_TOOL_BINDING_MISMATCH",
+        ),
+        _scenario(
+            base_url,
+            "Scenario 5: Missing __pic on a high-impact tool",
+            {"tool_name": TOOL_NAME, "tool_args": {"amount": 50}},
+            expect_code="PIC_INVALID_REQUEST",
+        ),
+        _scenario(
+            base_url,
+            "Scenario 6: Tool not mapped in the policy",
+            {"tool_name": "files_delete", "tool_args": {"path": "/tmp/demo"}},
+            expect_code="PIC_POLICY_VIOLATION",
+        ),
+    ]
 
-    # 3 — Tool-binding mismatch → BLOCKED
-    print("\n--- Scenario 3: Tool-binding mismatch ---")
-    pic_wrong_tool = _pic_proposal(tool="wrong_tool", params=tool_params, trust="trusted")
-    body = {"tool_name": "payments_send", "tool_args": {**tool_params, "__pic": pic_wrong_tool}}
-    result = _http_post(f"{base_url}/verify", body)
-    print(f"  allowed={result['allowed']}  code={result['error']['code']}")
-    assert result["allowed"] is False, f"Expected allowed=False, got {result}"
-
-    # 4 — No __pic on high-impact tool → BLOCKED
-    print("\n--- Scenario 4: Missing __pic on high-impact tool ---")
-    body = {"tool_name": "payments_send", "tool_args": {"amount": 50}}
-    result = _http_post(f"{base_url}/verify", body)
-    print(f"  allowed={result['allowed']}  code={result['error']['code']}")
-    assert result["allowed"] is False, f"Expected allowed=False, got {result}"
-
+    ok = all(results)
     print("\n" + "=" * 60)
-    print("  All 4 scenarios passed (OK)")
+    if ok:
+        print(f"  All {len(results)} scenarios passed (OK)")
+    else:
+        print(f"  {results.count(False)} of {len(results)} scenarios FAILED")
     print("=" * 60 + "\n")
+    return ok
 
 
 # --- Main --------------------------------------------------------------------
 
 
-def main() -> None:
-    log.info("Policy: payments_send -> money (high-impact)")
+def run() -> bool:
+    log.info("Policy: %s -> money (high-impact); unmapped tools denied", TOOL_NAME)
 
-    server = PICBridgeServer(
-        ("127.0.0.1", 0),  # port 0 = OS-assigned random port
-        policy=POLICY,
-        limits=LIMITS,
-        verify_evidence=False,
-        proposal_base_dir=REPO_ROOT,
-    )
-    host, port = server.server_address
-    base_url = f"http://{host}:{port}"
-    log.info("Bridge started on %s", base_url)
+    # The bridge reads its trusted keys the way an operator provides them:
+    # from the file named by PIC_KEYS_PATH. Set for this process only.
+    previous_keys_path = os.environ.get("PIC_KEYS_PATH")
+    os.environ["PIC_KEYS_PATH"] = str(KEYRING_PATH)
+    log.info("Keyring: %s", KEYRING_PATH)
 
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-
-    # Give the server a moment to bind
-    time.sleep(0.1)
-
+    server = None
     try:
-        run_demo(base_url)
+        server = PICBridgeServer(
+            ("127.0.0.1", 0),  # port 0 = OS-assigned random port
+            policy=POLICY,
+            limits=LIMITS,
+            verify_evidence=True,
+            proposal_base_dir=REPO_ROOT,
+        )
+        host, port = server.server_address
+        base_url = f"http://{host}:{port}"
+        log.info("Bridge started on %s", base_url)
+
+        # The listening socket is already bound, so requests queue until
+        # serve_forever() starts accepting them.
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            return run_demo(base_url)
+        finally:
+            server.shutdown()
     finally:
-        server.shutdown()
-        server.server_close()
-        log.info("Bridge stopped")
+        if server is not None:
+            server.server_close()
+            log.info("Bridge stopped")
+        if previous_keys_path is None:
+            os.environ.pop("PIC_KEYS_PATH", None)
+        else:
+            os.environ["PIC_KEYS_PATH"] = previous_keys_path
+
+
+def main() -> None:
+    sys.exit(0 if run() else 1)
 
 
 if __name__ == "__main__":

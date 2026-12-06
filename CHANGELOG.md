@@ -7,6 +7,10 @@ https://semver.org/
 
 ## [Unreleased]
 
+### Fixed
+
+- The LangGraph and OpenClaw bridge demos (`examples/langgraph_pic_toolnode_demo.py`, `examples/openclaw_pic_bridge_demo.py`) reach their documented outcome again (#208). Their allowed case now carries verifiable evidence, the committed canonical `PIC-ATT/1.0` fixture checked against the demo keyring, instead of provenance that declares itself trusted. Both demos configure an explicit policy and evidence verification, check the exact error code of every case, and exit with a non-zero status when an expectation fails. The bridge demo always runs against the SDK in the checkout; it previously preferred an installed `pic-standard`, which could be an older version. New smoke tests pin the outcome of both demos. No library behaviour changes.
+
 ## [0.10.0] - 2026-12-06
 
 Secure-defaults release with two breaking changes:
