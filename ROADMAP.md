@@ -65,8 +65,9 @@ The lead maintainer owns scoping, specification decisions, release acceptance an
 | Python v0.9.1 | CLI JSON output, optional MCP pre-execution hook, live-argument binding in MCP/HTTP; 91-vector corpus | Delivered |
 | Subsequent main work | Refund-sandbox PIC producer; TS runner-test expectations derived from manifest | Delivered in reviewed commits; do not imply a subsequent package release |
 | Python v0.9.2 | Security fix: impact binding to operator classification, tool-binding precedence, policy and tool-context validation; MCP post-allow failure handling | Delivered |
-| Next v0.9.x correction release(s) | Phase 2 integration corrections, TS Unicode/metadata corrections, demo-key maintenance | Proposed next implementation batch |
-| v0.9.x interoperability completion | Numeric-boundary decision, native TS Evidence and expanded differential coverage | Planned; scope may span more than one release |
+| Python v0.10.0 | Secure defaults: unmapped tools denied and legacy-mode signature evidence rejected unless explicitly enabled; strict policy parsing; minimal-keyring revocation and `HIGH_IMPACT` fixes; signed examples migrated to canonical attestations; 93-vector corpus | Delivered |
+| Next correction release(s) | Phase 2 integration corrections, TS Unicode/metadata corrections, demo-key maintenance | Proposed next implementation batch |
+| Pre-1.0 interoperability completion | Numeric-boundary decision, native TS Evidence and expanded differential coverage | Planned; scope may span more than one release |
 | v1.0 release candidate | Final conformance profiles, compatibility behavior, normative documents and migration checks | Planned after Phase 4 exits |
 | v1.0.0 | Freeze the reviewed Core/Evidence/Attestation contract and release conformant implementations | Planned after Phase 5 checklist passes |
 
@@ -127,7 +128,7 @@ MCP and HTTP already have argument-binding tests. TS already has robust canonica
 | B2 | TS proposal pipeline accepts lone surrogates | Python and TS make opposite decisions for invalid proposal strings despite canonicalizer agreement | TS-UNICODE, section 10.2 | Both reject affected keys/values with the specified error and shared regressions |
 | B3 | Numeric input boundary unresolved | Identical JSON literals can be rejected in Python and rounded/accepted in JavaScript | #155, NUMERIC | Raw input and host API rules are explicit and tested in both languages |
 | B4 | Native TS Evidence incomplete | The roadmap's full-profile two-language goal is not met | #15, TS-E0 through TS-E4 | Both run the agreed Evidence corpus under identical trust, time and profile inputs |
-| B5 | Conformant canonical-only signing not implemented | Existing mode discrimination still admits legacy signatures; target behavior needs migration and tests | SIGNING, section 11.3 | Conformant/compatibility paths cannot be confused and agree across implementations |
+| B5 | Conformant canonical-only signing not implemented across implementations | Python v0.10.0 rejects legacy-mode signature evidence by default and keeps it behind an explicit operator option; TypeScript has no Evidence support yet, so cross-implementation agreement remains open | SIGNING, section 11.3 | Conformant/compatibility paths cannot be confused and agree across implementations |
 | B6 | Final normative semantics incomplete | Draft documents and open questions leave implementation choices unresolved | SPEC-FREEZE, sections 11-12 | Documents, implementations, profiles and disposition tables agree |
 | B7 | Decision/execution lifecycle unresolved | Allow can be mistaken for dispatch or outcome; current audit can rewrite tool errors as blocks | #188, #185 | Meaning and audit representation are specified and implemented with compatibility tests |
 | B8 | TS implementation/corpus metadata stale | getVersion() reports alpha placeholders while package is 0.9.1 | TS-META, section 10.3 | Installed API identity agrees with package and actual corpus pin |
@@ -426,7 +427,7 @@ The existing roadmap already commits to canonical-only conformant signing at v1.
 |---|---|---|---|
 | Core low-impact proposal without signature | Can be allowed | Remains possible under the applicable Core/policy rules | No blanket signature requirement is introduced |
 | Canonical PIC-ATT/1.0 signature | Accepted with Evidence enabled and checks passing | Conformant signing path | Exact profile/API selection and producer defaults |
-| Legacy raw-payload signature | Accepted by current mode discriminator | Not conformant signing | Remove support or retain an explicit compatibility path that cannot masquerade as conformant evaluation |
+| Legacy raw-payload signature | Rejected by default since Python v0.10.0; accepted only with `allow_legacy_signatures` | Not conformant signing | Remove support or retain an explicit compatibility path that cannot masquerade as conformant evaluation |
 | Unknown/malformed canonical-looking payload | Fails closed | Remains fail-closed | No fallback to legacy verification |
 | strict_trust=True | Default | Default and only conformant trust behavior | Preserve default; no repeat default flip |
 | strict_trust=False | Callable with warning | Non-conformant | Remove or retain explicit compatibility API; document migration |

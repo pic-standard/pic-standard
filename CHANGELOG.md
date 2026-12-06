@@ -7,18 +7,41 @@ https://semver.org/
 
 ## [Unreleased]
 
-### Changed
+## [0.10.0] - 2026-12-06
+
+Secure-defaults release with two breaking changes:
+
+1. **Unmapped tools are denied by default.** A tool that is not listed in `impact_by_tool` is rejected with `PIC_POLICY_VIOLATION`.
+2. **Legacy-mode signature evidence is rejected by default.** A signature entry in legacy mode is rejected with `PIC_EVIDENCE_FAILED`.
+
+Both previous behaviours remain available as explicit operator settings (`"unmapped_tool_behavior": "passthrough"` and `allow_legacy_signatures=True`). Policy files are also parsed strictly, so a file with an unknown key or an invalid value now fails to load. See the [migration guide](docs/migration-0.10.md) before upgrading.
+
+This release also contains every fix merged since 0.9.2: minimal-format keyrings now honour `revoked_keys` (#205), and `ActionProposal.HIGH_IMPACT` can no longer be overridden per instance (#206). None of these fixes is present in 0.9.2.
+
+Version relationships: this is Python package version 0.10.0. The protocol identifier remains `PIC/1.0`, and the Core, Evidence and Attestation specifications remain drafts ahead of the v1.0 freeze. No proposal field, JSON schema or attestation byte format changes. No new error code is introduced; `PIC_POLICY_VIOLATION` was already defined and is now returned. The conformance corpus grows from 91 to 93 vectors.
+
+### Breaking changes
 
 - Unmapped tools are denied by default. At a dispatch boundary (the MCP guards, the HTTP bridge and the LangGraph node), a tool that is not a key of `impact_by_tool` is rejected with `PIC_POLICY_VIOLATION`, with or without a proposal and whatever evidence the proposal carries. A guard, bridge or node with no policy therefore denies every tool until it is mapped. Set `"unmapped_tool_behavior": "passthrough"` to restore the previous behaviour; it lifts only this denial and every other check still applies. Being mapped admits a tool, it does not authorize a call. Offline verification with no policy or no tool context is unaffected.
+- Legacy-mode signature evidence is rejected by default. A signature entry in legacy mode (`docs/spec-evidence.md` §6.2) now fails with `PIC_EVIDENCE_FAILED`, before any key lookup. A legacy-mode signature is not bound to the proposal, so a valid one can be reused with a different proposal; canonical attestations keep their binding checks and are unaffected. Set `allow_legacy_signatures=True` (or `--allow-legacy-signatures` on `pic-cli verify`, `evidence-verify` and `serve`) to accept legacy-mode signature evidence again; it must be a real boolean, it is operator configuration that no proposal or request can set, and it emits `PICLegacySignatureWarning`. The option applies to legacy-mode entries only: a malformed canonical payload or an unknown `attestation_version` is rejected whether or not it is set. The conformance corpus grows from 91 to 93 vectors: the sixteen existing legacy-mode vectors enable the option explicitly as compatibility coverage, and two new vectors pin the default rejection.
+
+### Changed
+
 - The HTTP bridge uses `tool_name` exactly as received for policy lookup, tool binding, logs and audit. It no longer trims surrounding whitespace, so a padded name is a different tool. Empty and whitespace-only names are still rejected with `PIC_INVALID_REQUEST`.
 - The signed examples (`examples/financial_sig_ok.json`, `examples/failing/financial_sig_bad.json`, `examples/financial_hash_ok.json`) are now canonical `PIC-ATT/1.0` attestations bound to their proposals. They are signed with new demonstration keys, `demo_signer_v2` and `demo_hash_signer_v2`; `demo_signer_v1` and `demo_hash_signer_v1` are retired and removed from `pic_keys.example.json`. The tampered example now carries a genuine signature with the action changed afterwards, and fails with `args_digest mismatch`. These fixtures are valid until 2099-01-01 and are for static demonstrations only: the generator does not persist private keys, and neither the keys nor these approvals are suitable for production trust.
-- Legacy signature evidence is rejected by default. A signature entry whose payload is not a `PIC-ATT/1.0` attestation now fails with `PIC_EVIDENCE_FAILED`, before any key lookup. A legacy signature is not bound to the proposal, so a valid one can be reused with a different proposal; canonical attestations keep their binding checks and are unaffected. Set `allow_legacy_signatures=True` (or `--allow-legacy-signatures` on `pic-cli verify`, `evidence-verify` and `serve`) to restore the previous behaviour; it must be a real boolean, it is operator configuration that no proposal or request can set, and it emits `PICLegacySignatureWarning`. The conformance corpus grows from 91 to 93 vectors: the sixteen existing legacy-signature vectors enable the option explicitly as compatibility coverage, and two new vectors pin the default rejection.
 
 ### Fixed
 
-- Keyrings in the minimal format (key IDs at the top level, no `trusted_keys` wrapper) now honour `revoked_keys`. Previously that entry was ignored in this format, so a key listed as revoked kept verifying. In every format, an absent or null `revoked_keys` entry means no revocations; any other value that is not a list of strings, and a `trusted_keys` entry that is not an object, is rejected with `KeyRingError`.
-- `ActionProposal.HIGH_IMPACT` is now a class-level constant (`ClassVar[frozenset]`) and no longer a model field. Code constructing `ActionProposal` directly could previously pass `HIGH_IMPACT` and change which impacts require trusted evidence; the shared pipeline was not affected because the proposal schema rejects unknown root fields. `HIGH_IMPACT` no longer appears in `model_dump()` output.
+- Keyrings in the minimal format (key IDs at the top level, no `trusted_keys` wrapper) now honour `revoked_keys`. Previously that entry was ignored in this format, so a key listed as revoked kept verifying. In every format, an absent or null `revoked_keys` entry means no revocations; any other value that is not a list of strings, and a `trusted_keys` entry that is not an object, is rejected with `KeyRingError` (#205).
+- `ActionProposal.HIGH_IMPACT` is now a class-level constant (`ClassVar[frozenset]`) and no longer a model field. Code constructing `ActionProposal` directly could previously pass `HIGH_IMPACT` and change which impacts require trusted evidence; the shared pipeline was not affected because the proposal schema rejects unknown root fields. `HIGH_IMPACT` no longer appears in `model_dump()` output (#206).
 - Policy documents are parsed strictly. Unknown top-level keys (for example `impact_by_tools`), invalid field types and invalid impact values raise `ValueError` when the policy is loaded; values are not coerced. Tool names in `impact_by_tool` must be non-empty strings. An absent, null or empty `require_pic_for_impacts` or `require_evidence_for_impacts` list still falls back to the default set; that behaviour is unchanged.
+
+### Known limitations
+
+Two example scripts do not run to their documented outcome (#208). Both were already failing in 0.9.1, and neither is repaired in this release. The library behaviour is correct in both cases; the scripts are out of date. Each one marks its own provenance as `trusted` without verifiable evidence, which the strict-trust default does not accept.
+
+- `examples/langgraph_pic_toolnode_demo.py` never reaches an allowed call. It builds `PICToolNode` without a policy, so in 0.10.0 both calls are denied with `PIC_POLICY_VIOLATION` ("Tool is not mapped in operator policy"). The script prints `FAIL: unexpected: trusted money proposal should have been allowed` and still exits with status 0. In 0.9.1 the same step failed with `PIC_VERIFIER_FAILED`. Reproduce from a checkout with the `langgraph` extra installed: `python examples/langgraph_pic_toolnode_demo.py`.
+- `examples/openclaw_pic_bridge_demo.py` stops at its first scenario with `AssertionError: Expected allowed=True, got error={'code': 'PIC_VERIFIER_FAILED', 'message': 'PIC contract violation'}` and exits with status 1. The remaining three scenarios do not run. Reproduce from a checkout: `python examples/openclaw_pic_bridge_demo.py`.
 
 ## [0.9.2] - 2026-12-05
 

@@ -231,11 +231,11 @@ Specification entry points:
 - [RFC-0001](docs/RFC-0001-pic-standard.md): the original defensive publication and protocol baseline.
 - [Vocabulary](docs/vocabulary.md): shared terminology.
 
-Core, Evidence, and Attestation specifications remain drafts ahead of the v1.0 freeze. `PIC/1.0` is the protocol identifier; the current Python package is v0.9.2.
+Core, Evidence, and Attestation specifications remain drafts ahead of the v1.0 freeze. `PIC/1.0` is the protocol identifier; the current Python package is v0.10.0.
 
 ## Releases and roadmap
 
-**v0.9.2** is a security fix release: a proposal's declared impact must now match the operator's tool classification, and tool binding is checked before evidence. See the [changelog](CHANGELOG.md).
+**v0.10.0** is a secure-defaults release with two breaking changes: tools that are not listed in the operator policy are denied by default, and legacy-mode signature evidence is rejected by default. See the [migration guide](docs/migration-0.10.md) and the [changelog](CHANGELOG.md).
 
 The v1.0 work focuses on:
 
