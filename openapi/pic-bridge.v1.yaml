@@ -407,8 +407,11 @@ components:
           description: |
             Non-empty name of the tool being invoked. The value is
             bound to `tool_args.__pic.action.tool`; mismatch returns
-            `PIC_TOOL_BINDING_MISMATCH`. Clients should send an
-            exact, non-whitespace-padded tool name.
+            `PIC_TOOL_BINDING_MISMATCH`. The name is used exactly as
+            received for policy lookup and binding: it is never
+            trimmed or normalized, so a whitespace-padded name is a
+            different tool. An empty or whitespace-only name is
+            rejected with `PIC_INVALID_REQUEST`.
           example: payments_send
         tool_args:
           type: object

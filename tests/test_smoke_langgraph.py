@@ -15,6 +15,7 @@ import pytest
 from conftest import make_proposal
 from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.tools import BaseTool, tool
+from pic_standard.policy import PICPolicy
 
 # ---------------------------------------------------------------------------
 # Upstream API shape checks
@@ -79,7 +80,7 @@ def test_pic_toolnode_smoke_allows_trusted_call():
         args={"name": "Alice"},
     )
 
-    node = PICToolNode(tools=[greet])
+    node = PICToolNode(tools=[greet], policy=PICPolicy(impact_by_tool={"greet": "read"}))
     state = {
         "messages": [
             AIMessage(
@@ -121,7 +122,7 @@ def test_pic_toolnode_smoke_blocks_untrusted_money():
         args={"amount": 100},
     )
 
-    node = PICToolNode(tools=[pay])
+    node = PICToolNode(tools=[pay], policy=PICPolicy(impact_by_tool={"pay": "money"}))
     state = {
         "messages": [
             AIMessage(

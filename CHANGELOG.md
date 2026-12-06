@@ -7,6 +7,11 @@ https://semver.org/
 
 ## [Unreleased]
 
+### Changed
+
+- Unmapped tools are denied by default. At a dispatch boundary (the MCP guards, the HTTP bridge and the LangGraph node), a tool that is not a key of `impact_by_tool` is rejected with `PIC_POLICY_VIOLATION`, with or without a proposal and whatever evidence the proposal carries. A guard, bridge or node with no policy therefore denies every tool until it is mapped. Set `"unmapped_tool_behavior": "passthrough"` to restore the previous behaviour; it lifts only this denial and every other check still applies. Being mapped admits a tool, it does not authorize a call. Offline verification with no policy or no tool context is unaffected.
+- The HTTP bridge uses `tool_name` exactly as received for policy lookup, tool binding, logs and audit. It no longer trims surrounding whitespace, so a padded name is a different tool. Empty and whitespace-only names are still rejected with `PIC_INVALID_REQUEST`.
+
 ### Fixed
 
 - Keyrings in the minimal format (key IDs at the top level, no `trusted_keys` wrapper) now honour `revoked_keys`. Previously that entry was ignored in this format, so a key listed as revoked kept verifying. In every format, an absent or null `revoked_keys` entry means no revocations; any other value that is not a list of strings, and a `trusted_keys` entry that is not an object, is rejected with `KeyRingError`.

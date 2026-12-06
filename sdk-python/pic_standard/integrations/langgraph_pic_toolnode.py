@@ -8,6 +8,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.tools import BaseTool
 
 from pic_standard.pipeline import PipelineOptions, verify_proposal
+from pic_standard.policy import PICPolicy
 
 PIC_ARG_KEY = "__pic"  # tool_calls[i]["args"]["__pic"] = {... PIC proposal ...}
 
@@ -40,6 +41,11 @@ class PICToolNode:
 
     def __post_init__(self) -> None:
         self._tools_by_name = {t.name: t for t in self.tools}
+        # A tool node is a dispatch boundary, so it always has a policy.
+        # With none supplied, the default policy applies: no tool is mapped
+        # and unmapped tools are denied.
+        if self.policy is None:
+            self.policy = PICPolicy()
 
     def invoke(self, state: Dict[str, Any]) -> Dict[str, Any]:
         messages = state.get("messages", [])

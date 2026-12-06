@@ -184,10 +184,13 @@ def test_self_made_hash_evidence_does_not_rescue_mismatch(tmp_path: Path) -> Non
     assert result.error.message == IMPACT_MISMATCH_MESSAGE
 
 
-def test_unmapped_tool_keeps_proposal_impact() -> None:
+def test_unmapped_tool_keeps_proposal_impact_under_passthrough() -> None:
+    policy = PICPolicy(
+        impact_by_tool={"payments_send": "money"}, unmapped_tool_behavior="passthrough"
+    )
     result = verify_proposal(
         _proposal("read", tool="docs_search"),
-        options=_opts(_policy(), tool_name="docs_search", expected_tool="docs_search"),
+        options=_opts(policy, tool_name="docs_search", expected_tool="docs_search"),
     )
     assert result.ok
     assert result.impact == "read"

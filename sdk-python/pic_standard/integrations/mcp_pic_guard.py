@@ -23,7 +23,7 @@ from pic_standard.pipeline import (
     PipelineOptions,
     verify_proposal,
 )
-from pic_standard.policy import PICPolicy
+from pic_standard.policy import PICPolicy, unmapped_tool_error
 
 log = logging.getLogger("pic_standard.mcp")
 
@@ -321,6 +321,14 @@ def _evaluate_pic_for_tool_call_with_decision(
     limits = limits or PICEvaluateLimits()
 
     t0 = time.perf_counter()
+
+    # Operator policy on the dispatched tool, decided before any path that
+    # could allow the call. This covers the no-proposal path below, which never
+    # reaches the shared pipeline; the pipeline applies the same helper to
+    # proposal-backed calls.
+    policy_err = unmapped_tool_error(policy, tool_name)
+    if policy_err is not None:
+        raise policy_err
 
     proposal = tool_args.get("__pic")
     impact_from_policy = policy.impact_by_tool.get(tool_name)

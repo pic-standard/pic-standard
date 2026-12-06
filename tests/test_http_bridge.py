@@ -22,7 +22,7 @@ from pic_standard.policy import PICPolicy
 # Helpers (same pattern as test_mcp_guard_unit.py)
 # ------------------------------------------------------------------
 
-POLICY = PICPolicy(impact_by_tool={"payments_send": "money"})
+POLICY = PICPolicy(impact_by_tool={"payments_send": "money", "docs_search": "read"})
 
 
 def _proposal(trust: str) -> dict:

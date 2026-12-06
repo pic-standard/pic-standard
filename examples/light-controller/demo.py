@@ -237,6 +237,7 @@ class Controller:
         )
         self._key_resolver = StaticKeyRingResolver(keyring)
         self._policy = PICPolicy(
+            impact_by_tool={TOOL: IMPACT},
             require_pic_for_impacts={"money", "privacy", "irreversible", "write"},
             require_evidence_for_impacts={"money", "privacy", "irreversible", "write"},
         )

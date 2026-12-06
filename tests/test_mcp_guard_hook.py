@@ -48,6 +48,10 @@ def _money_policy() -> PICPolicy:
     return PICPolicy(impact_by_tool={"payments_send": "money"})
 
 
+def _read_policy() -> PICPolicy:
+    return PICPolicy(impact_by_tool={"read_thing": "read"})
+
+
 def _events(caplog, kind: str) -> list[dict]:
     out = []
     for r in caplog.records:
@@ -174,7 +178,7 @@ def test_tool_call_rejects_inconsistent_instance():
 # No-hook: unchanged behavior + audit
 # --------------------------------------------------------------------------- #
 def test_no_hook_allow_runs_and_audits_once(caplog):
-    wrapped = guard_mcp_tool("read_thing", _tool)
+    wrapped = guard_mcp_tool("read_thing", _tool, policy=_read_policy())
     with caplog.at_level(logging.INFO, logger=MCP_LOGGER):
         out = wrapped(x=1, __pic_request_id="r0")
     assert out == {"isError": False, "result": {"ran": True, "args": {"x": 1}}}
@@ -185,7 +189,7 @@ def test_no_hook_allow_runs_and_audits_once(caplog):
 def test_public_evaluate_returns_two_tuple_and_one_allow(caplog):
     with caplog.at_level(logging.INFO, logger=MCP_LOGGER):
         res = evaluate_pic_for_tool_call(
-            tool_name="read_thing", tool_args={"x": 2}, policy=PICPolicy()
+            tool_name="read_thing", tool_args={"x": 2}, policy=_read_policy()
         )
     assert isinstance(res, tuple) and len(res) == 2
     assert len([e for e in _events(caplog, "pic_mcp_decision") if e["decision"] == "allow"]) == 1
@@ -193,7 +197,7 @@ def test_public_evaluate_returns_two_tuple_and_one_allow(caplog):
 
 def test_no_hook_non_canonicalizable_args_still_run():
     # No hook => no MCPToolCall build => no canonicalization requirement on live args.
-    wrapped = guard_mcp_tool("read_thing", _tool)
+    wrapped = guard_mcp_tool("read_thing", _tool, policy=_read_policy())
     out = wrapped(obj=object())
     assert out["isError"] is False
 
@@ -213,7 +217,7 @@ def test_hook_fires_once_before_tool_sync():
         order.append("hook")
         rec(decision, tool_call)
 
-    wrapped = guard_mcp_tool("read_thing", tracking_tool, on_allow=hook)
+    wrapped = guard_mcp_tool("read_thing", tracking_tool, policy=_read_policy(), on_allow=hook)
     out = wrapped(a="b", __pic_request_id="r1")
     assert out["isError"] is False
     assert order == ["hook", "tool"]
@@ -286,7 +290,7 @@ def test_detached_copy_mutation_does_not_reach_tool():
         d = tool_call.to_dict()
         d["arguments"]["a"] = "TAMPERED"  # mutate the returned copy at the boundary
 
-    wrapped = guard_mcp_tool("read_thing", tool, on_allow=hook)
+    wrapped = guard_mcp_tool("read_thing", tool, policy=_read_policy(), on_allow=hook)
     out = wrapped(a="b")
     assert out["isError"] is False
     assert received == {"a": "b"}  # business tool receives the original sanitized args
@@ -294,7 +298,7 @@ def test_detached_copy_mutation_does_not_reach_tool():
 
 def test_logged_allow_equals_decision_to_audit_bytes(caplog):
     rec = _Recorder()
-    wrapped = guard_mcp_tool("read_thing", _tool, on_allow=rec)
+    wrapped = guard_mcp_tool("read_thing", _tool, policy=_read_policy(), on_allow=rec)
     with caplog.at_level(logging.INFO, logger=MCP_LOGGER):
         wrapped(a="b", __pic_request_id="r1")
     decision, _ = rec.calls[0]
@@ -320,7 +324,7 @@ def test_raising_hook_fails_closed_sync(caplog):
     def hook(decision, tool_call):
         raise ValueError("boom with secret arg value")
 
-    wrapped = guard_mcp_tool("read_thing", tool, on_allow=hook)
+    wrapped = guard_mcp_tool("read_thing", tool, policy=_read_policy(), on_allow=hook)
     with caplog.at_level(logging.INFO, logger=MCP_LOGGER):
         out = wrapped(a="b", __pic_request_id="rX")
     assert out == {
@@ -342,13 +346,13 @@ def test_hook_error_correlates_with_decision_and_no_leak(monkeypatch, caplog):
     def hook(decision, tool_call):
         raise ValueError("secret-value-1234")
 
-    wrapped = guard_mcp_tool("read_thing", _tool, on_allow=hook)
+    wrapped = guard_mcp_tool("read_thing", _tool, policy=_read_policy(), on_allow=hook)
     with caplog.at_level(logging.INFO, logger=MCP_LOGGER):
         out = wrapped(a="b", __pic_request_id="rX")
     assert out["isError"] is True
     he = _events(caplog, "pic_mcp_hook_error")[0]
     assert he["tool"] == "read_thing" and he["request_id"] == "rX"
-    assert he["impact"] is None
+    assert he["impact"] == "read"
     assert he["reason_code"] == "PIC_INTERNAL_ERROR"
     assert "secret-value-1234" not in json.dumps(he)
     assert "detail" not in he
@@ -376,7 +380,7 @@ def test_hook_error_detail_only_in_debug(monkeypatch, caplog):
     def hook(decision, tool_call):
         raise ValueError("whatever")
 
-    wrapped = guard_mcp_tool("read_thing", _tool, on_allow=hook)
+    wrapped = guard_mcp_tool("read_thing", _tool, policy=_read_policy(), on_allow=hook)
     monkeypatch.setenv("PIC_DEBUG", "1")
     with caplog.at_level(logging.INFO, logger=MCP_LOGGER):
         wrapped(a="b")
@@ -388,7 +392,7 @@ def test_async_def_hook_fails_closed_without_warning_sync(caplog):
     async def hook(decision, tool_call):  # wrong: async def
         return None
 
-    wrapped = guard_mcp_tool("read_thing", _tool, on_allow=hook)
+    wrapped = guard_mcp_tool("read_thing", _tool, policy=_read_policy(), on_allow=hook)
     with warnings.catch_warnings(record=True) as w:
         warnings.simplefilter("always")
         with caplog.at_level(logging.INFO, logger=MCP_LOGGER):
@@ -400,7 +404,9 @@ def test_async_def_hook_fails_closed_without_warning_sync(caplog):
 
 
 def test_non_none_hook_fails_closed_sync(caplog):
-    wrapped = guard_mcp_tool("read_thing", _tool, on_allow=lambda d, t: "not none")
+    wrapped = guard_mcp_tool(
+        "read_thing", _tool, policy=_read_policy(), on_allow=lambda d, t: "not none"
+    )
     with caplog.at_level(logging.INFO, logger=MCP_LOGGER):
         out = wrapped(a="b")
     assert out["isError"] is True and out["error"]["code"] == "PIC_INTERNAL_ERROR"
@@ -409,7 +415,7 @@ def test_non_none_hook_fails_closed_sync(caplog):
 
 def test_hook_context_canonicalization_failure_fails_closed(caplog):
     rec = _Recorder()
-    wrapped = guard_mcp_tool("read_thing", _tool, on_allow=rec)
+    wrapped = guard_mcp_tool("read_thing", _tool, policy=_read_policy(), on_allow=rec)
     with caplog.at_level(logging.INFO, logger=MCP_LOGGER):
         out = wrapped(obj=object())  # not JSON-canonicalizable
     assert out["isError"] is True and out["error"]["code"] == "PIC_INTERNAL_ERROR"
@@ -463,7 +469,7 @@ def test_hook_fires_before_await_async():
     def hook(decision, tool_call):
         order.append("hook")
 
-    wrapped = guard_mcp_tool_async("read_thing", tool, on_allow=hook)
+    wrapped = guard_mcp_tool_async("read_thing", tool, policy=_read_policy(), on_allow=hook)
     out = asyncio.run(wrapped(a="b"))
     assert out["isError"] is False and order == ["hook", "tool"]
 
@@ -492,7 +498,7 @@ def test_async_def_hook_fails_closed_without_warning_async(caplog):
     async def hook(decision, tool_call):
         return None
 
-    wrapped = guard_mcp_tool_async("read_thing", _async_tool, on_allow=hook)
+    wrapped = guard_mcp_tool_async("read_thing", _async_tool, policy=_read_policy(), on_allow=hook)
     with warnings.catch_warnings(record=True) as w:
         warnings.simplefilter("always")
         with caplog.at_level(logging.INFO, logger=MCP_LOGGER):
@@ -513,7 +519,7 @@ def test_raising_hook_fails_closed_async(caplog):
     def hook(decision, tool_call):
         raise RuntimeError("nope")
 
-    wrapped = guard_mcp_tool_async("read_thing", tool, on_allow=hook)
+    wrapped = guard_mcp_tool_async("read_thing", tool, policy=_read_policy(), on_allow=hook)
     with caplog.at_level(logging.INFO, logger=MCP_LOGGER):
         out = asyncio.run(wrapped(a="b"))
     assert out["isError"] is True and out["error"]["code"] == "PIC_INTERNAL_ERROR"

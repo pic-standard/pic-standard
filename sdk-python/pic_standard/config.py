@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from pic_standard.policy import PICPolicy
+from pic_standard.policy import UNMAPPED_TOOL_DENY, PICPolicy
 
 DEFAULT_FILENAMES = ("pic_policy.json", "pic_policy.local.json")
 
@@ -14,7 +14,12 @@ DEFAULT_FILENAMES = ("pic_policy.json", "pic_policy.local.json")
 #: so a misspelled key (for example ``impact_by_tools``) fails at load time
 #: and cannot silently leave the policy empty.
 POLICY_KEYS = frozenset(
-    {"impact_by_tool", "require_pic_for_impacts", "require_evidence_for_impacts"}
+    {
+        "impact_by_tool",
+        "require_pic_for_impacts",
+        "require_evidence_for_impacts",
+        "unmapped_tool_behavior",
+    }
 )
 
 
@@ -80,11 +85,21 @@ def policy_from_dict(data: Dict[str, Any]) -> PICPolicy:
         data.get("require_evidence_for_impacts"), field="require_evidence_for_impacts"
     ) or {"money", "privacy", "irreversible"}
 
-    # PICPolicy validates that every impact value is a PIC/1.0 impact class.
+    # A missing key means the default (deny). This field is new, so there is
+    # no legacy leniency to preserve: an explicit null is rejected like any
+    # other non-string value.
+    unmapped_tool_behavior = data.get("unmapped_tool_behavior", UNMAPPED_TOOL_DENY)
+    if not isinstance(unmapped_tool_behavior, str):
+        raise ValueError(
+            f"unmapped_tool_behavior must be a string, got {type(unmapped_tool_behavior).__name__}"
+        )
+
+    # PICPolicy validates every impact value and the unmapped-tool behaviour.
     return PICPolicy(
         impact_by_tool=dict(impact_by_tool),
         require_pic_for_impacts=require_pic_for_impacts,
         require_evidence_for_impacts=require_evidence_for_impacts,
+        unmapped_tool_behavior=unmapped_tool_behavior,
     )
 
 
@@ -134,4 +149,5 @@ def dump_policy(policy: PICPolicy) -> Dict[str, Any]:
         "impact_by_tool": dict(policy.impact_by_tool),
         "require_pic_for_impacts": sorted(list(policy.require_pic_for_impacts)),
         "require_evidence_for_impacts": sorted(list(policy.require_evidence_for_impacts)),
+        "unmapped_tool_behavior": policy.unmapped_tool_behavior,
     }

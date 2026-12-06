@@ -301,6 +301,10 @@ def handle_verify(
     tool_name = body.get("tool_name")
     tool_args = body.get("tool_args")
 
+    # The tool name is used exactly as received: for policy admission, tool
+    # binding, logs and audit. ``strip()`` is used here only to detect an empty
+    # or whitespace-only name; its result is never assigned or used as the name
+    # (docs/spec-core.md §7.2).
     if not isinstance(tool_name, str) or not tool_name.strip():
         error_message = "Missing or empty 'tool_name'"
         eval_ms = int((time.perf_counter() - t0) * 1000)
@@ -325,7 +329,7 @@ def handle_verify(
         eval_ms = int((time.perf_counter() - t0) * 1000)
         _log_audit(
             request_id=request_id,
-            tool=tool_name.strip(),
+            tool=tool_name,
             allowed=False,
             eval_ms=eval_ms,
             code=PICErrorCode.INVALID_REQUEST.value,
@@ -341,7 +345,7 @@ def handle_verify(
 
     try:
         evaluate_pic_for_tool_call(
-            tool_name=tool_name.strip(),
+            tool_name=tool_name,
             tool_args=tool_args,
             policy=policy,
             limits=limits,
@@ -351,10 +355,10 @@ def handle_verify(
             strict_trust=strict_trust,
         )
         eval_ms = int((time.perf_counter() - t0) * 1000)
-        log.info("ALLOW tool=%s eval_ms=%d", tool_name.strip(), eval_ms)
+        log.info("ALLOW tool=%s eval_ms=%d", tool_name, eval_ms)
         _log_audit(
             request_id=request_id,
-            tool=tool_name.strip(),
+            tool=tool_name,
             allowed=True,
             eval_ms=eval_ms,
             event="verification_allowed",
@@ -368,10 +372,10 @@ def handle_verify(
 
     except PICError as e:
         eval_ms = int((time.perf_counter() - t0) * 1000)
-        log.info("BLOCK tool=%s code=%s eval_ms=%d", tool_name.strip(), e.code.value, eval_ms)
+        log.info("BLOCK tool=%s code=%s eval_ms=%d", tool_name, e.code.value, eval_ms)
         _log_audit(
             request_id=request_id,
-            tool=tool_name.strip(),
+            tool=tool_name,
             allowed=False,
             eval_ms=eval_ms,
             code=e.code.value,
@@ -390,10 +394,10 @@ def handle_verify(
 
     except Exception as e:
         eval_ms = int((time.perf_counter() - t0) * 1000)
-        log.exception("BLOCK tool=%s reason=internal_error eval_ms=%d", tool_name.strip(), eval_ms)
+        log.exception("BLOCK tool=%s reason=internal_error eval_ms=%d", tool_name, eval_ms)
         _log_audit(
             request_id=request_id,
-            tool=tool_name.strip(),
+            tool=tool_name,
             allowed=False,
             eval_ms=eval_ms,
             code=PICErrorCode.INTERNAL_ERROR.value,

@@ -23,7 +23,7 @@ from jsonschema import ValidationError as JSValidationError
 from jsonschema import validate as js_validate
 
 from pic_standard.errors import PICError, PICErrorCode, _debug_enabled
-from pic_standard.policy import PICPolicy
+from pic_standard.policy import PICPolicy, unmapped_tool_error
 from pic_standard.verifier import ActionProposal
 
 # v0.3+ evidence (optional — graceful degradation when crypto not installed)
@@ -604,6 +604,7 @@ def verify_proposal(
 
     Pipeline steps (in order):
       0.  Operator configuration recheck (tool context consistency)
+      0b. Operator policy on the dispatched tool (unmapped tools denied by default)
       1.  Limits check (skip if ``options.limits`` is None)
       2.  JSON Schema validation
       3.  Resolve impact (policy + proposal, falls back to expected_tool)
@@ -646,6 +647,15 @@ def verify_proposal(
                     ),
                 )
             )
+
+        # 0b. Operator policy on the dispatched tool. A tool the policy does
+        # not map is denied unless the operator chose passthrough. Like the
+        # configuration recheck, this does not depend on proposal content and
+        # is reported outside the docs/spec-core.md §9.2 proposal-failure
+        # ordering, as PIC_POLICY_VIOLATION.
+        policy_err = unmapped_tool_error(opts.policy, opts.tool_name or opts.expected_tool)
+        if policy_err is not None:
+            return _fail(policy_err)
 
         # 1. Limits check
         if opts.limits is not None:

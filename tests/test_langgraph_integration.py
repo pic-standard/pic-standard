@@ -5,6 +5,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.tools import tool
 from pic_standard.integrations import PICToolNode
 from pic_standard.pipeline import PICLegacyTrustModeWarning
+from pic_standard.policy import PICPolicy
 
 
 @tool
@@ -25,8 +26,12 @@ def make_money_proposal(trust: str) -> dict:
     }
 
 
+def _money_policy() -> PICPolicy:
+    return PICPolicy(impact_by_tool={"payments_send": "money"})
+
+
 def test_pic_toolnode_blocks_untrusted_money():
-    node = PICToolNode([payments_send])
+    node = PICToolNode([payments_send], policy=_money_policy())
     state = {
         "messages": [
             AIMessage(
@@ -46,7 +51,7 @@ def test_pic_toolnode_blocks_untrusted_money():
 
 
 def test_pic_toolnode_allows_trusted_money():
-    node = PICToolNode([payments_send], strict_trust=False)
+    node = PICToolNode([payments_send], policy=_money_policy(), strict_trust=False)
     state = {
         "messages": [
             AIMessage(
@@ -74,7 +79,7 @@ def test_pic_toolnode_blocks_tool_binding_mismatch():
     Integration must block when the actual tool call name doesn't match
     proposal.action.tool. This should be enforced via ActionProposal.verify_with_context(...).
     """
-    node = PICToolNode([payments_send], strict_trust=False)
+    node = PICToolNode([payments_send], policy=_money_policy(), strict_trust=False)
 
     proposal = make_money_proposal("trusted")
     proposal["action"]["tool"] = "some_other_tool"  # mismatch on purpose
@@ -117,6 +122,7 @@ def test_pic_toolnode_strict_trust_blocks_self_asserted_trust():
     """strict_trust=True via PICToolNode constructor → pipeline sanitizes trust → blocked."""
     node = PICToolNode(
         [payments_send],
+        policy=_money_policy(),
         strict_trust=True,
         verify_evidence=False,
     )
