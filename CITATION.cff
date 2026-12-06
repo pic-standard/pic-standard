@@ -44,6 +44,12 @@ identifiers:
   - type: doi
     value: "10.5281/zenodo.23377536"
     description: "Version DOI for v0.9.1 (archived 2026-10-14)"
+  - type: doi
+    value: "10.5281/zenodo.24867598"
+    description: "Version DOI for v0.9.2 (archived 2026-12-05)"
+  - type: doi
+    value: "10.5281/zenodo.24907419"
+    description: "Version DOI for v0.10.0 (archived 2026-12-06)"
 
 keywords:
   - ai-safety
