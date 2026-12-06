@@ -60,9 +60,10 @@ class PICErrorCode(str, Enum):
     #: issue, canonical binding mismatch, etc.).
     EVIDENCE_FAILED = "PIC_EVIDENCE_FAILED"
 
-    #: Policy-level (operator-defined) rule blocked the action, distinct
-    #: from PIC's protocol-level verifier rules. Reserved for future
-    #: policy surfaces; not raised in the shared pipeline today.
+    #: Operator policy denied the dispatch of a tool: the tool is not
+    #: mapped in ``impact_by_tool`` and ``unmapped_tool_behavior`` is
+    #: ``deny``. A decision about the tool, not the proposal. See
+    #: ``policy.unmapped_tool_error`` and docs/ERRORS.md.
     POLICY_VIOLATION = "PIC_POLICY_VIOLATION"
 
     #: Internal verifier or integration condition: an unexpected exception

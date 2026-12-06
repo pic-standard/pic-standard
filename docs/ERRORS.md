@@ -98,7 +98,7 @@ application-level decision.
 | `PIC_ARG_BINDING_MISMATCH` | No. Make the live arguments match `action.args` (or move a correlation id to `__pic_request_id`). |
 | `PIC_EVIDENCE_REQUIRED` | No. Attach evidence appropriate to the impact. |
 | `PIC_EVIDENCE_FAILED` | No. Fix the failing evidence artifact. |
-| `PIC_POLICY_VIOLATION` | No. Fix the policy or the action scope. |
+| `PIC_POLICY_VIOLATION` | No. Map the tool in operator policy, or change the action. |
 | `PIC_INTERNAL_ERROR` | Depends on the cause. A transient internal failure may succeed on retry; invalid verifier configuration will not (see per-code notes). |
 
 ---
@@ -392,27 +392,34 @@ enumerates the failing IDs.
 
 **Value:** `"PIC_POLICY_VIOLATION"`.
 
-**Meaning:** a policy-level (operator-defined) rule blocked the
-action, distinct from PIC's protocol-level verifier rules. Reserved
-for future policy surfaces; the reference implementation does not
-currently emit this code in the shared pipeline. Consumers should
-still handle it in error switches to avoid dead branches when
-adapters begin using it.
+**Meaning:** operator policy denied the dispatch of a tool. In the
+reference implementation this means the tool being dispatched is not
+a key of `impact_by_tool` and `unmapped_tool_behavior` is `deny`
+(the default). It is a decision about the tool, not about the
+proposal: it is returned with or without a proposal, and whatever
+evidence a proposal carries.
 
-**Where raised:** reserved for adapters or downstream integrators;
-not raised in the shared `pipeline.verify_proposal` today.
+Being mapped admits a tool. It does not authorize a call: a mapped
+tool is still subject to its impact class, proposal and evidence
+requirements, tool and argument binding, and the causal contract.
+
+**Where raised:** `policy.unmapped_tool_error`, called by
+`pipeline.verify_proposal` before any proposal content is examined,
+and by the MCP evaluator before a call without a proposal can be
+allowed. The HTTP bridge and the LangGraph node inherit it.
 
 **HTTP status:** HTTP 200 with pipeline decision envelope.
 
-**Retryable:** no. The action or policy must change.
+**Retryable:** no. The operator must add the tool to
+`impact_by_tool`, or explicitly set
+`"unmapped_tool_behavior": "passthrough"`.
 
 **Example:**
 
 ```json
 {
   "code": "PIC_POLICY_VIOLATION",
-  "message": "Tool 'payments_send' disabled by operator policy",
-  "details": { "policy_rule": "payments_disabled_after_hours" }
+  "message": "Tool is not mapped in operator policy"
 }
 ```
 
