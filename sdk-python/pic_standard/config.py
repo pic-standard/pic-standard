@@ -142,6 +142,26 @@ def load_policy(
     return policy_from_dict(data)
 
 
+def example_policy() -> Dict[str, Any]:
+    """The example policy document.
+
+    Single source for ``pic-cli policy --write-example`` and for
+    ``pic_policy.example.json`` in the repository; a test keeps the file
+    equal to this value. It shows every accepted key, including the
+    default ``unmapped_tool_behavior``.
+    """
+    return {
+        "impact_by_tool": {
+            "payments_send": "money",
+            "customer_export": "privacy",
+            "aws_batch_run": "compute",
+        },
+        "require_pic_for_impacts": ["money", "privacy", "irreversible"],
+        "require_evidence_for_impacts": ["money", "privacy", "irreversible"],
+        "unmapped_tool_behavior": UNMAPPED_TOOL_DENY,
+    }
+
+
 def dump_policy(policy: PICPolicy) -> Dict[str, Any]:
     """Useful for debugging / CLI output."""
     # sets aren't JSON-serializable; convert to sorted lists

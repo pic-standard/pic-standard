@@ -8,7 +8,7 @@ from pathlib import Path
 from jsonschema import ValidationError
 from jsonschema import validate as js_validate
 
-from .config import dump_policy, load_policy
+from .config import dump_policy, example_policy, load_policy
 from .errors import PICErrorCode
 from .evidence import EvidenceSystem
 
@@ -158,16 +158,7 @@ def cmd_policy(*, repo_root: Path, write_example: bool = False) -> int:
     Show the effective policy (and where it was loaded from).
     """
     if write_example:
-        example = {
-            "impact_by_tool": {
-                "payments_send": "money",
-                "customer_export": "privacy",
-                "aws_batch_run": "compute",
-            },
-            "require_pic_for_impacts": ["money", "privacy", "irreversible"],
-            "require_evidence_for_impacts": ["money", "privacy", "irreversible"],
-        }
-        print(json.dumps(example, indent=2, ensure_ascii=True))
+        print(json.dumps(example_policy(), indent=2, ensure_ascii=True))
         return 0
 
     policy = load_policy(repo_root=repo_root)
