@@ -92,6 +92,11 @@ For file-backed hash vectors, the runner derives `proposal_base_dir` from
 the resolved `evidence_root_dir`, so `file://<name>` evidence refs resolve
 under `conformance/artifacts/` regardless of the process CWD.
 
+`options.allow_legacy_signatures`, when present, MUST be the JSON boolean
+`true`. It is set only by vectors that exercise legacy signature mode on
+purpose. A vector that does not set it runs under the default, where legacy
+signatures are rejected.
+
 ## Path resolution (LOCKED)
 
 Evidence-mode vectors can reference filesystem artifacts (under
@@ -203,21 +208,41 @@ When adding a new hash vector:
    resolved against `evidence_root_dir`. Sandbox/block vectors may intentionally
    use traversal or outside-root paths to assert fail-closed path handling.
 
-## Signature-evidence vectors
+## Legacy signature-evidence vectors (compatibility coverage)
 
-Signature-evidence entries carry an inline UTF-8 payload string and a
-base64-encoded Ed25519 signature. The matching public key lives in
-`embedded_keyring.trusted_keys`.
+These vectors carry an inline UTF-8 payload string that is not a
+`PIC-ATT/1.0` attestation, and a base64-encoded Ed25519 signature over that
+string. The matching public key lives in `embedded_keyring.trusted_keys`.
 
-When adding a new sig vector:
+Legacy signatures are rejected by default. Each of these vectors therefore
+sets `"allow_legacy_signatures": true` in `options`, and its `description`
+begins with "[Compatibility coverage: legacy signature mode, enabled
+explicitly by options.allow_legacy_signatures]". They exist so that the
+behaviour of the compatibility mode stays pinned: valid and tampered
+payloads, unknown, revoked and expired keys, payload size, and Base64
+representation. Without the explicit option, most of them would still block,
+but for the legacy rejection and not for the reason they were written to
+test; `tests/test_legacy_vector_reasons.py` pins each vector's intended
+reason.
 
-1. Generate an Ed25519 keypair (deterministically if reproducibility is
-   important; see `examples/_gen_sig_example.py` for a pattern).
+Two vectors pin the default itself. They carry a valid legacy signature and
+do not set the option, and expect `PIC_EVIDENCE_FAILED`:
+
+- `evidence-sig-block-035-legacy-rejected-by-default`
+- `evidence-sig-block-036-legacy-json-object-rejected-by-default`
+
+Do not add new vectors of this kind for new behaviour. New signature
+vectors should be canonical (next section).
+
+When a legacy compatibility vector does need to be added:
+
+1. Generate an Ed25519 keypair.
 2. Sign the payload bytes with the private key.
 3. Embed the base64 signature in `evidence[N].signature`.
 4. Embed the base64 raw public key (32 bytes) in
    `embedded_keyring.trusted_keys.<key_id>` (shorthand string form).
-5. The private key MUST NOT be committed anywhere.
+5. Set `"allow_legacy_signatures": true` and add the description prefix.
+6. The private key MUST NOT be committed anywhere.
 
 Vectors that test revocation or expiry use the `revoked_keys` array or
 the structured form with an `expires_at` in the past.

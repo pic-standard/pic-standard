@@ -34,7 +34,7 @@ The **Attestation Object** is a minimal, stable JSON object that sits between th
 - **Sign what matters, not everything.** The attestation object includes only fields that affect the allow/block decision or the audit trail.
 - **Use digests for descriptive content.** Intent and claims are human-readable context. Binding them by digest preserves audit linkage without copying sensitive text into the signed core.
 - **Freshness hooks now, replay caches later.** `issued_at` and `expires_at` are defined in v1 so verifiers can enforce them when present. Full replay prevention (nonce caches, bounded TTL registries) is deferred to a profile-level specification.
-- **Backward compatible.** Existing payload-string signatures remain valid as "v0 legacy mode." Attestation-object signatures are identified by the presence of `attestation_version` in the evidence payload.
+- **Compatible by explicit choice.** Attestation-object signatures are identified by the presence of `attestation_version` in the evidence payload. Earlier payload-string signatures ("v0 legacy mode") are not bound to the proposal; since v0.10.0 verifiers reject them unless the operator explicitly enables legacy verification.
 
 ---
 
@@ -189,7 +189,11 @@ This strict re-canonicalization on the verifier side guards against lossy transp
 
 ## Backward Compatibility
 
-Existing `sig`-type evidence entries that do not contain `attestation_version` in their payload are treated as **v0 legacy mode**. The intended compatibility rule is that verifiers continue to accept v0 signatures until PIC/1.0 normative semantics specify otherwise.
+`sig`-type evidence entries that do not contain `attestation_version` in their payload are **v0 legacy mode**.
+
+**Historical (through v0.9.x).** The compatibility rule was that verifiers accept v0 signatures until PIC/1.0 normative semantics specify otherwise.
+
+**Current (v0.10.0 onward).** Verifiers reject v0 signatures by default. A v0 signature covers only its payload bytes, so a valid one can be reused with a different proposal. An operator may explicitly enable legacy verification as a compatibility option; see [`spec-evidence.md §6.2`](spec-evidence.md#62-signing-modes--legacy-and-canonical).
 
 New attestation-object signatures are identified by the presence of `attestation_version` in the parsed evidence payload.
 

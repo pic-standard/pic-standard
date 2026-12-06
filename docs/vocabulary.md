@@ -372,9 +372,9 @@ The attestation-object fields `issued_at` (RFC 3339 timestamp, SHOULD) and `expi
 
 ### v0 legacy mode
 
-The compatibility rule for `sig`-type evidence entries that do not contain `attestation_version` in their payload. Verifiers continue to accept v0 signatures (where the producer is responsible for canonicalization of the payload string) until normative semantics specify otherwise.
+The signing mode of `sig`-type evidence entries that do not contain `attestation_version` in their payload: the signature covers the raw payload bytes, and the producer is responsible for the payload's content. It provides no binding to the proposal. Through v0.9.x verifiers accepted it by default; from v0.10.0 it is rejected unless the operator explicitly enables legacy verification.
 
-**Source:** [attestation-object-draft.md §Backward Compatibility](attestation-object-draft.md)
+**Source:** [attestation-object-draft.md §Backward Compatibility](attestation-object-draft.md), [spec-evidence.md §6.2](spec-evidence.md)
 
 ---
 

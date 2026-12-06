@@ -262,7 +262,10 @@ For each evidence entry with `type="sig"`:
    per §9 (resolver protocol) and §10 (key lifecycle). A key that is
    missing, revoked, or expired MUST NOT produce a successful evidence
    result (see §10).
-2. Implementations MUST determine the signing mode per §6.2.
+2. Implementations MUST determine the signing mode per §6.2, and MUST
+   reject a legacy-mode entry unless legacy verification has been
+   explicitly enabled by the operator (§6.2, "Legacy mode requires
+   explicit operator opt-in").
 3. Implementations MUST compute the bytes to verify per §6.3.
 4. Implementations MUST verify the Ed25519 signature against the
    computed bytes using the resolved public key.
@@ -321,6 +324,42 @@ implementation that collapses nested duplicates silently (last-value
 wins) would accept payloads that the PIC-CJSON canonicalization
 rule rejects and is non-conformant; verifiers MUST recurse into
 every nested object when checking duplicates.
+
+**Legacy mode requires explicit operator opt-in (Normative).** A
+legacy-mode signature covers the raw bytes of its payload and nothing
+else. It is not bound to the proposal's tool, arguments, impact,
+claims or provenance, so a valid signature over a legacy-mode payload
+can be reused with a different proposal. Canonical mode is therefore
+the default signing path, and legacy mode is a compatibility option:
+
+- Implementations MUST reject a legacy-mode entry (case 1) with
+  `PIC_EVIDENCE_FAILED` unless legacy verification is explicitly
+  enabled.
+- Legacy verification MUST be disabled by default.
+- The setting MUST be operator configuration. Implementations MUST
+  NOT allow a proposal, an evidence entry, or a verification request
+  to enable it.
+- The setting MUST be an unambiguous boolean. Implementations MUST
+  NOT enable legacy verification from a truthy non-boolean value.
+- The rejection MUST NOT depend on whether the signature is valid,
+  and SHOULD be made before the key is resolved.
+- Implementations SHOULD surface an implementation-visible signal
+  whenever legacy verification is enabled.
+- A proposal containing a rejected legacy-mode entry fails evidence
+  verification even when its other entries verify.
+- Enabling legacy verification MUST NOT change the handling of case
+  3: a canonical-looking payload that is malformed or carries an
+  unknown version still fails closed and is never retried as legacy.
+
+When legacy verification is enabled, a legacy-mode entry is verified
+over the bytes defined in §6.3, no digest binding applies (§6.4), and
+a successful result is eligible for trust upgrade per §8. Operators
+who enable it accept that the signature is not bound to the proposal.
+
+**Implementation Note (Informative).** The reference implementation
+names the setting `allow_legacy_signatures` and emits
+`PICLegacySignatureWarning` when an evidence system is constructed
+with it enabled. Before v0.10.0 legacy mode was accepted by default.
 
 The intended supported attestation version allowlist for `PIC-Evidence`
 v0.8.2 is `{"PIC-ATT/1.0"}` — the version identifier specified by
@@ -816,6 +855,10 @@ re-interpretation.
 Maps conformance vector IDs to the section(s) of this DRAFT each
 one exercises.
 
+Vectors marked "(compatibility)" exercise legacy mode and set
+`options.allow_legacy_signatures` explicitly. They are compatibility
+coverage, not default behaviour.
+
 | Vector ID | Section(s) exercised |
 |---|---|
 | `evidence-hash-block-001-mismatch` | §5, §11 |
@@ -825,18 +868,18 @@ one exercises.
 | `evidence-hash-block-028-hash-multiple-no-trust-upgrade` | §5, §8, §11 |
 | `evidence-sandbox-block-001-path-traversal` | §5.1, §16.2, §16.5 |
 | `evidence-sandbox-block-002-absolute-outside-root` | §5.1, §16.2, §16.5 |
-| `evidence-sig-allow-001-simple` | §6, §9, §10 |
-| `evidence-sig-block-001-payload-tampered` | §6, §11 |
-| `evidence-sig-block-002-unknown-key-id` | §9, §10, §11 |
-| `evidence-sig-block-003-revoked-key` | §10, §16.4, §11 |
-| `evidence-sig-block-004-expired-key` | §10, §16.4, §11 |
-| `evidence-sig-block-005-payload-too-large` | §6, §11 |
-| `evidence-mixed-allow-001-hash-and-sig` | §5, §6, §8 [^v083] |
+| `evidence-sig-allow-001-simple` (compatibility) | §6, §9, §10 |
+| `evidence-sig-block-001-payload-tampered` (compatibility) | §6, §11 |
+| `evidence-sig-block-002-unknown-key-id` (compatibility) | §9, §10, §11 |
+| `evidence-sig-block-003-revoked-key` (compatibility) | §10, §16.4, §11 |
+| `evidence-sig-block-004-expired-key` (compatibility) | §10, §16.4, §11 |
+| `evidence-sig-block-005-payload-too-large` (compatibility) | §6, §11 |
+| `evidence-mixed-allow-001-hash-and-sig` (compatibility) | §5, §6, §8 [^v083] |
 | `evidence-sig-allow-002-canonical-happy-full` | §6.2.2, §6.3, §6.4, §15 |
 | `evidence-sig-allow-003-canonical-happy-minimal` | §6.2.2, §6.3, §6.4 |
-| `evidence-sig-allow-004-legacy-json-object-no-version` | §6.2.1 |
-| `evidence-sig-allow-005-legacy-json-array` | §6.2.1 |
-| `evidence-mixed-allow-002-legacy-and-canonical` | §6.2 (per-entry dispatch), §6.3, §6.4 |
+| `evidence-sig-allow-004-legacy-json-object-no-version` (compatibility) | §6.2.1 |
+| `evidence-sig-allow-005-legacy-json-array` (compatibility) | §6.2.1 |
+| `evidence-mixed-allow-002-legacy-and-canonical` (compatibility) | §6.2 (per-entry dispatch), §6.3, §6.4 |
 | `evidence-sig-block-006-canonical-tampered-signature` | §6.3, §11 |
 | `evidence-sig-block-007-canonical-raw-byte-sig` | §6.3, §11 |
 | `evidence-sig-block-008-canonical-unknown-version` | §6.2.3, §11 |
@@ -853,6 +896,8 @@ one exercises.
 | `evidence-sig-block-019-canonical-expires-at-whitespace-padded` | §6.4 (strict RFC 3339), §11 |
 | `evidence-sig-block-020-canonical-invalid-digest-shape` | §6.4 (digest-field shape), §11 |
 | `evidence-sig-block-021-canonical-expires-at-naive` | §6.4 (strict RFC 3339, timezone required), §11 |
+| `evidence-sig-block-035-legacy-rejected-by-default` | §6.2 (legacy mode requires explicit opt-in), §11 |
+| `evidence-sig-block-036-legacy-json-object-rejected-by-default` | §6.2 (legacy mode requires explicit opt-in; JSON object without `attestation_version`), §11 |
 
 [^v083]: Under v0.8.3 semantics, the §8 trust upgrade in this vector is driven by §6 signature evidence, not §5 hash evidence, which contributes content-integrity only. See §8 and Appendix C OQ-EVIDENCE-005.
 
@@ -860,17 +905,22 @@ one exercises.
 
 ## Appendix B. Backward Compat (Informative)
 
-This DRAFT does not change the wire format of `evidence` objects.
-Legacy-mode (§6.2.1) sig evidence remains valid; existing
-implementations that consume only legacy-mode sig evidence retain
-PIC/1.0 compatibility.
+The wire format of `evidence` objects is unchanged.
 
-Canonical-signing mode (§6.2.2) is identified by the presence of a
-supported string-valued `attestation_version` in the parsed
-payload. Verifiers that do not yet implement canonical mode will
-encounter such payloads as unsupported by their mode-detection
-logic; per §6.2.3, they MUST fail closed rather than fall back to
-legacy mode.
+**Historical (v0.4 to v0.9.x).** Legacy-mode (§6.2.1) sig evidence
+was accepted by default. Implementations that consumed only
+legacy-mode sig evidence were PIC/1.0 compatible under that rule.
+
+**Current (v0.10.0 onward).** Canonical mode (§6.2.2) is the default
+signing path. Legacy-mode evidence is rejected unless the operator
+explicitly enables legacy verification (§6.2). Producers that still
+emit legacy signatures need to migrate to canonical attestations, or
+their consumers need the explicit compatibility setting.
+
+Canonical-signing mode is identified by the presence of a supported
+string-valued `attestation_version` in the parsed payload. Under the
+current specification, a payload whose `attestation_version` is not
+supported fails closed (§6.2.3) and is not retried as legacy.
 
 See [`attestation-object-draft.md §Backward Compatibility`](attestation-object-draft.md#backward-compatibility)
 for the producer-side compatibility story.

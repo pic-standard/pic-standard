@@ -79,9 +79,9 @@ examples/financial_sig_ok.json True None
 examples/failing/financial_sig_bad.json False PIC_EVIDENCE_FAILED
 ```
 
-Neither call executes a payment. The demo signing keys expire on 1 January 2027; after expiry, the positive fixture will also fail. Use operator-managed keys for an integration.
+Neither call executes a payment. The demo keys and approvals are long-lived demonstration fixtures; use operator-managed, short-lived keys and approvals for an integration.
 
-These fixtures use legacy signing: the signature covers the inline evidence payload, not the entire action or its arguments. They demonstrate signature verification, not complete approval-to-action binding.
+These fixtures are canonical `PIC-ATT/1.0` attestations: the signature is bound to the tool, arguments, claims and impact, and the failing fixture is a genuine signature with the amount changed afterwards. Legacy payload signatures, which cover only the inline payload, are rejected by default.
 
 For a complete runnable example of PIC-ATT/1.0 canonical signing with argument binding, inspect [`examples/refund-approval`](https://github.com/pic-standard/pic-standard/tree/main/examples/refund-approval). It signs an exact refund action, verifies the canonical attestation, enforces a workflow profile (tool, impact, args schema, expiry, merchant-claim schema) before dispatch, and runs 22 verification and dispatch cases with tool-call accounting, spy-args assertions and integrity meta-tests. For the normative contract, see [the evidence specification](https://github.com/pic-standard/pic-standard/blob/main/docs/spec-evidence.md) and the [canonical evidence vectors](https://github.com/pic-standard/pic-standard/tree/main/conformance/evidence). Follow the supported field requirements; optional binding fields do not provide protection when absent.
 

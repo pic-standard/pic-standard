@@ -202,6 +202,8 @@ impact classifications:
 
 Tools not in `impact_by_tool` are denied with `PIC_POLICY_VIOLATION`, so every tool the agent may call has to be listed, including read-only ones. The bridge matches the tool name exactly as the plugin sends it. Set `"unmapped_tool_behavior": "passthrough"` only if you need the behaviour before 0.10. Unlisted tools may then proceed without a proposal. If a proposal is supplied, all applicable verification checks still run.
 
+**Legacy signature evidence.** Signature evidence must be a canonical `PIC-ATT/1.0` attestation. A legacy signature (over a payload that is not an attestation) is not bound to the proposal and is rejected with `PIC_EVIDENCE_FAILED`. To accept legacy signatures while signers migrate, start the bridge with `pic-cli serve --verify-evidence --allow-legacy-signatures`. It is a server setting: the plugin and the request body cannot enable it. Constructing an evidence system with legacy verification enabled emits `PICLegacySignatureWarning`, subject to Python warning filters. See the [0.10 migration guide](migration-0.10.md).
+
 ---
 
 ## Alternative: MCP Sidecar Pattern

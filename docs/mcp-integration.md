@@ -349,6 +349,8 @@ Policy is loaded from `pic_policy.json` (see `pic_policy.example.json` in the re
 
 For a listed tool: if no PIC proposal is provided and the tool's impact is not in `require_pic_for_impacts`, the call proceeds. If a PIC proposal is present, it is always verified.
 
+**Legacy signature evidence.** Signature evidence must be a canonical `PIC-ATT/1.0` attestation. A legacy signature (over a payload that is not an attestation) is not bound to the proposal and is rejected with `PIC_EVIDENCE_FAILED`. To accept legacy signatures while signers migrate, pass `allow_legacy_signatures=True` to `guard_mcp_tool` or `guard_mcp_tool_async`. It defaults to `False`, must be a real boolean, and is set where the guard is created: a proposal cannot enable it. Constructing an evidence system with legacy verification enabled emits `PICLegacySignatureWarning`, subject to Python warning filters. See the [0.10 migration guide](migration-0.10.md).
+
 ---
 
 ## Limitations

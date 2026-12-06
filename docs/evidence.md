@@ -76,20 +76,32 @@ Get-FileHash .\examples\artifacts\invoice_123.txt -Algorithm SHA256
 
 ---
 
-## Evidence v0.4 — Signature evidence (Ed25519) (`type="sig"`)
+## Signature evidence (Ed25519) (`type="sig"`)
 
-PIC v0.4 adds **signature verification** so approvals can be endorsed by trusted signers (CFO, internal service, billing system) **without shipping the raw artifact**.
+Signature evidence lets a trusted signer (a CFO, an internal service, a billing system) approve an action. It is the only evidence type that can upgrade trust.
 
-### How it works
+Evidence is checked only when evidence verification is enabled: `verify_evidence=True`, or `--verify-evidence` on the CLI and the bridge.
 
-The proposal includes an evidence entry with:
-- `payload` (the exact bytes-to-verify, as UTF‑8 string)
-- `signature` (base64 Ed25519 signature)
-- `key_id` (public key identifier)
+### Canonical attestations are the default
 
-The verifier resolves `key_id` against a **trusted keyring** (not inside the proposal).
+The signer signs a **`PIC-ATT/1.0` attestation object**: a small JSON object that names the tool and impact and carries digests of the action arguments, the claims and optionally the intent. The verifier:
 
-> Canonicalization is the caller's responsibility. If you change whitespace, ordering, or separators in `payload`, signatures will fail.
+1. resolves `key_id` against a **trusted keyring** (never inside the proposal);
+2. re-canonicalizes the attestation and checks the Ed25519 signature over those bytes;
+3. checks that the attestation matches the proposal it accompanies: tool, impact, arguments, claims, provenance IDs, and expiry when present.
+
+Changing any field covered by the attestation's enforced bindings causes verification to fail. For example, changing the amount after signing fails with `args_digest mismatch` even though the signature itself is genuine.
+
+See the [attestation object](attestation-object-draft.md) for the fields and the [evidence specification](spec-evidence.md) for the rules.
+
+### What a canonical signature does not do
+
+A verified attestation shows that a trusted key signed this exact action. It does not:
+
+- consume the approval: the same unexpired proposal verifies again;
+- prevent replay: duplicate detection belongs to your workflow and the downstream service;
+- establish that the signing key's holder was entitled to approve every operation: which keys you trust, and for what, is your decision;
+- show that the tool ran or that its effect occurred.
 
 ### Install
 
@@ -128,6 +140,33 @@ Expected output:
 ❌ Evidence approval_123: args_digest mismatch (key_id='demo_signer_v2')
 ❌ Evidence verification failed
 ```
+
+### Legacy signatures (compatibility only)
+
+Before v0.10.0, a signature over any payload string was accepted. That form is called a legacy signature. It covers the payload bytes and nothing else, so a valid signature over a legacy-mode payload can be reused with a different proposal.
+
+Legacy signatures are **rejected by default** with `PIC_EVIDENCE_FAILED`. If you must accept them while you migrate signers, enable them explicitly:
+
+| Where | Setting |
+|---|---|
+| `verify_proposal` | `PipelineOptions(allow_legacy_signatures=True)` |
+| MCP guards | `guard_mcp_tool(..., allow_legacy_signatures=True)` |
+| HTTP bridge | `pic-cli serve --allow-legacy-signatures` |
+| LangGraph node | `PICToolNode(..., allow_legacy_signatures=True)` |
+| CLI | `pic-cli verify ... --allow-legacy-signatures` |
+
+The setting must be a real boolean, and it is operator configuration that no proposal or request can change. Constructing an evidence system with legacy verification enabled emits `PICLegacySignatureWarning`, subject to Python warning filters. It does not relax anything else: a malformed canonical attestation still fails.
+
+### `allow_legacy_signatures` is not `strict_trust`
+
+They are separate settings for separate questions.
+
+| Setting | Question it answers | Secure default |
+|---|---|---|
+| `strict_trust` | Is a proposal's self-declared `trust: "trusted"` believed? | `True`: it is not believed |
+| `allow_legacy_signatures` | May a signature that is not bound to the proposal count as evidence? | `False`: it may not |
+
+Turning one off does not turn the other off. See the [0.10 migration guide](migration-0.10.md).
 
 ---
 

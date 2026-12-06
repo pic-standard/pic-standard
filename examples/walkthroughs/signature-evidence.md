@@ -1,5 +1,7 @@
 # Signature evidence walkthrough
 
+> **Historical walkthrough.** This page describes the legacy-signed fixtures as they were at PIC Standard v0.9.0 (commit `f745b1cd`). It is kept for readers on that version. On current `main` the same fixture files are canonical `PIC-ATT/1.0` attestations signed with `demo_signer_v2`, legacy signatures are rejected by default, and the outputs below no longer match. For current behaviour see [the evidence guide](../../docs/evidence.md) and [the 0.10 migration guide](../../docs/migration-0.10.md).
+
 This walkthrough is pinned to PIC Standard v0.9.0 at commit `f745b1cd`, Python 3.11.9, and the `crypto` extra. The demo keys `demo_signer_v1` and `demo_hash_signer_v1` expire at `2027-01-01T00:00:00Z`. After that instant, verification fails because the key is expired; that is different from a bad signature. Never disable lifecycle checks, change the system clock, or use legacy-trust mode to make an example pass.
 
 Run every command from the repository root. Use the root `pic_keys.example.json` keyring, **not** `examples/pic_keys.demo.json`.
