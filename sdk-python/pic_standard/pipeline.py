@@ -22,7 +22,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from jsonschema import ValidationError as JSValidationError
 from jsonschema import validate as js_validate
 
-from pic_standard.errors import PICError, PICErrorCode, _debug_enabled
+from pic_standard.errors import PICError, PICErrorCode, _debug_enabled, require_bool
 from pic_standard.policy import PICPolicy, unmapped_tool_error
 from pic_standard.verifier import ActionProposal
 
@@ -266,6 +266,10 @@ class PipelineOptions:
         None  # Optional[KeyResolver] — Any to avoid import issues when crypto missing
     )
     strict_trust: bool = True  # secure default (v0.9.0a2+); sanitize inbound trust to "untrusted"
+    # Compatibility opt-in (default off since v0.10.0): accept legacy signature
+    # evidence, which is not bound to the proposal. Emits PICLegacySignatureWarning
+    # when evidence verification runs with it enabled.
+    allow_legacy_signatures: bool = False
 
     def __post_init__(self) -> None:
         # tool_name and expected_tool both describe the tool the caller is
@@ -275,6 +279,10 @@ class PipelineOptions:
         context_problem = _tool_context_error(self.tool_name, self.expected_tool)
         if context_problem is not None:
             raise ValueError(context_problem)
+
+        # The legacy-signature opt-in must be a real bool. It is operator
+        # configuration: nothing in a proposal or a request can set it.
+        require_bool("allow_legacy_signatures", self.allow_legacy_signatures)
 
         # Fire PICLegacyTrustModeWarning on every explicit legacy opt-in.
         # Since the default is True, any strict_trust=False here is by
@@ -518,6 +526,9 @@ def _make_evidence_system(opts: PipelineOptions) -> Any:
     es_kwargs: Dict[str, Any] = {}
     if opts.key_resolver is not None:
         es_kwargs["key_resolver"] = opts.key_resolver
+    # Re-validated here because the options object is mutable.
+    if require_bool("allow_legacy_signatures", opts.allow_legacy_signatures):
+        es_kwargs["allow_legacy_signatures"] = True
     return EvidenceSystem(**es_kwargs)  # type: ignore[misc]
 
 

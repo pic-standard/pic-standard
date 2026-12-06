@@ -7,6 +7,7 @@ from typing import Any, Dict, Optional
 from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.tools import BaseTool
 
+from pic_standard.errors import require_bool
 from pic_standard.pipeline import PipelineOptions, verify_proposal
 from pic_standard.policy import PICPolicy
 
@@ -33,6 +34,7 @@ class PICToolNode:
     policy: Any = None
     verify_evidence: bool = False
     strict_trust: bool = True
+    allow_legacy_signatures: bool = False
     key_resolver: Any = None
     proposal_base_dir: Optional[Path] = None
     evidence_root_dir: Optional[Path] = None
@@ -46,6 +48,7 @@ class PICToolNode:
         # and unmapped tools are denied.
         if self.policy is None:
             self.policy = PICPolicy()
+        require_bool("allow_legacy_signatures", self.allow_legacy_signatures)
 
     def invoke(self, state: Dict[str, Any]) -> Dict[str, Any]:
         messages = state.get("messages", [])
@@ -102,6 +105,7 @@ class PICToolNode:
                     policy=self.policy,
                     verify_evidence=self.verify_evidence,
                     strict_trust=self.strict_trust,
+                    allow_legacy_signatures=self.allow_legacy_signatures,
                     key_resolver=self.key_resolver,
                     proposal_base_dir=self.proposal_base_dir,
                     evidence_root_dir=self.evidence_root_dir,

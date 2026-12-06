@@ -438,6 +438,20 @@
       "expected_error_code": "PIC_VERIFIER_FAILED"
     },
     {
+      "id": "evidence-sig-block-035-legacy-rejected-by-default",
+      "file": "evidence/block/035_sig_legacy_rejected_by_default.json",
+      "mode": "evidence",
+      "expected": "block",
+      "expected_error_code": "PIC_EVIDENCE_FAILED"
+    },
+    {
+      "id": "evidence-sig-block-036-legacy-json-object-rejected-by-default",
+      "file": "evidence/block/036_sig_legacy_json_object_rejected_by_default.json",
+      "mode": "evidence",
+      "expected": "block",
+      "expected_error_code": "PIC_EVIDENCE_FAILED"
+    },
+    {
       "id": "evidence-allow-010-hash-raw-bytes-bom-crlf",
       "file": "evidence/allow/010_hash_raw_bytes_bom_crlf.json",
       "mode": "evidence",

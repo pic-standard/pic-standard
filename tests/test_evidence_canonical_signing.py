@@ -37,7 +37,7 @@ from typing import Any, Dict, Optional
 
 import pytest
 from pic_standard.canonical import canonicalize
-from pic_standard.evidence import EvidenceReport, EvidenceSystem
+from pic_standard.evidence import EvidenceReport, EvidenceSystem, PICLegacySignatureWarning
 from pic_standard.keyring import StaticKeyRingResolver, TrustedKeyRing
 
 # ---------------------------------------------------------------------------
@@ -65,12 +65,20 @@ def _make_keypair():
     return priv, pub_raw
 
 
-def _make_evidence_system(pub_raw: bytes) -> EvidenceSystem:
-    """Build an EvidenceSystem with a hermetic keyring containing test_signer."""
+def _make_evidence_system(pub_raw: bytes, *, allow_legacy: bool = False) -> EvidenceSystem:
+    """Build an EvidenceSystem with a hermetic keyring containing test_signer.
+
+    ``allow_legacy=True`` enables legacy signature mode explicitly, for the
+    compatibility tests below; the warning it emits is asserted here.
+    """
     keyring = TrustedKeyRing.from_dict(
         {"trusted_keys": {"test_signer": _b64(pub_raw)}, "revoked_keys": []}
     )
-    return EvidenceSystem(key_resolver=StaticKeyRingResolver(keyring))
+    resolver = StaticKeyRingResolver(keyring)
+    if allow_legacy:
+        with pytest.warns(PICLegacySignatureWarning):
+            return EvidenceSystem(key_resolver=resolver, allow_legacy_signatures=True)
+    return EvidenceSystem(key_resolver=resolver)
 
 
 def _proposal_template() -> Dict[str, Any]:
@@ -583,7 +591,7 @@ def test_canonical_duplicate_nested_key_fails():
 def test_legacy_non_json_payload_verifies():
     """Non-JSON payload → legacy raw-byte verification path (§6.2 branch 1)."""
     priv, pub_raw = _make_keypair()
-    ev_sys = _make_evidence_system(pub_raw)
+    ev_sys = _make_evidence_system(pub_raw, allow_legacy=True)
     proposal = _proposal_template()
     proposal["evidence"] = [_legacy_sig_evidence("amount=500;invoice=123;currency=USD", priv)]
 
@@ -595,7 +603,7 @@ def test_legacy_non_json_payload_verifies():
 def test_legacy_json_non_object_payload_verifies():
     """JSON non-object payload (array) → legacy raw-byte verification (§6.2 branch 2)."""
     priv, pub_raw = _make_keypair()
-    ev_sys = _make_evidence_system(pub_raw)
+    ev_sys = _make_evidence_system(pub_raw, allow_legacy=True)
     proposal = _proposal_template()
     proposal["evidence"] = [_legacy_sig_evidence("[1,2,3]", priv)]
 
@@ -607,7 +615,7 @@ def test_legacy_json_non_object_payload_verifies():
 def test_legacy_json_object_without_attestation_version_verifies():
     """JSON object without attestation_version → legacy raw-byte verification (§6.2 branch 3)."""
     priv, pub_raw = _make_keypair()
-    ev_sys = _make_evidence_system(pub_raw)
+    ev_sys = _make_evidence_system(pub_raw, allow_legacy=True)
     proposal = _proposal_template()
     proposal["evidence"] = [_legacy_sig_evidence('{"amount":500,"invoice":"INV-001"}', priv)]
 
@@ -624,7 +632,7 @@ def test_legacy_json_object_without_attestation_version_verifies():
 def test_mixed_legacy_and_canonical_sigs_both_verify():
     """One proposal carries a legacy sig AND a canonical sig — both verify."""
     priv, pub_raw = _make_keypair()
-    ev_sys = _make_evidence_system(pub_raw)
+    ev_sys = _make_evidence_system(pub_raw, allow_legacy=True)
     proposal = _proposal_template()
     # Add a second provenance entry to bind the legacy evidence id
     proposal["provenance"].append({"id": "legacy_approval", "trust": "untrusted"})

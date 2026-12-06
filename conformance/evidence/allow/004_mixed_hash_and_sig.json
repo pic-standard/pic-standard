@@ -1,13 +1,14 @@
 {
   "id": "evidence-mixed-allow-001-hash-and-sig",
-  "description": "Proposal carries both hash and sig evidence; both verify and upgrade distinct provenance entries to trusted, allowing a money-impact proposal under strict trust.",
+  "description": "[Compatibility coverage: legacy signature mode, enabled explicitly by options.allow_legacy_signatures] Proposal carries both hash and sig evidence; both verify and upgrade distinct provenance entries to trusted, allowing a money-impact proposal under strict trust.",
   "source": "Adapted from tests/test_evidence_hash.py + tests/test_evidence_signature.py allow-path coverage.",
   "mode": "evidence",
   "expected": "allow",
   "options": {
     "verify_evidence": true,
     "evidence_root_dir": "conformance/artifacts",
-    "strict_trust": true
+    "strict_trust": true,
+    "allow_legacy_signatures": true
   },
   "proposal": {
     "protocol": "PIC/1.0",

@@ -59,7 +59,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from pic_standard.config import load_policy
-from pic_standard.errors import PICError, PICErrorCode, _debug_enabled
+from pic_standard.errors import PICError, PICErrorCode, _debug_enabled, require_bool
 from pic_standard.integrations.mcp_pic_guard import (
     PICEvaluateLimits,
     evaluate_pic_for_tool_call,
@@ -281,6 +281,7 @@ def handle_verify(
     evidence_root_dir: Optional[Path],
     request_id: Optional[str] = None,
     strict_trust: bool = True,
+    allow_legacy_signatures: bool = False,
 ) -> Dict[str, Any]:
     """
     Run PIC verification and return a structured response dict.
@@ -353,6 +354,7 @@ def handle_verify(
             proposal_base_dir=proposal_base_dir,
             evidence_root_dir=evidence_root_dir,
             strict_trust=strict_trust,
+            allow_legacy_signatures=allow_legacy_signatures,
         )
         eval_ms = int((time.perf_counter() - t0) * 1000)
         log.info("ALLOW tool=%s eval_ms=%d", tool_name, eval_ms)
@@ -607,6 +609,7 @@ class PICBridgeHandler(BaseHTTPRequestHandler):
             proposal_base_dir=srv.proposal_base_dir,
             evidence_root_dir=srv.evidence_root_dir,
             request_id=request_id,
+            allow_legacy_signatures=srv.allow_legacy_signatures,
         )
         _json_response(self, 200, result, request_id=request_id)
 
@@ -664,7 +667,14 @@ class PICBridgeServer(HTTPServer):
         verify_evidence: bool = False,
         proposal_base_dir: Optional[Path] = None,
         evidence_root_dir: Optional[Path] = None,
+        allow_legacy_signatures: bool = False,
     ) -> None:
+        # Server configuration only. Nothing in a request body can change it.
+        # Validated before the base class binds the listening socket, so an
+        # invalid configuration never opens a port.
+        self.allow_legacy_signatures = require_bool(
+            "allow_legacy_signatures", allow_legacy_signatures
+        )
         super().__init__(server_address, PICBridgeHandler)
         self.policy = policy
         self.limits = limits or PICEvaluateLimits()
@@ -687,6 +697,7 @@ def start_bridge(
     verify_evidence: bool = False,
     proposal_base_dir: Optional[Path] = None,
     evidence_root_dir: Optional[Path] = None,
+    allow_legacy_signatures: bool = False,
 ) -> None:
     """
     Start the PIC HTTP bridge server (blocking).
@@ -718,6 +729,7 @@ def start_bridge(
         verify_evidence=verify_evidence,
         proposal_base_dir=proposal_base_dir,
         evidence_root_dir=evidence_root_dir,
+        allow_legacy_signatures=allow_legacy_signatures,
     )
 
     log.info("PIC HTTP bridge listening on %s:%d", host, port)

@@ -1,13 +1,14 @@
 {
   "id": "evidence-sig-block-005-payload-too-large",
-  "description": "Signed payload exceeds the 16384-byte default max_payload_bytes cap; verifier rejects with PIC_EVIDENCE_FAILED.",
+  "description": "[Compatibility coverage: legacy signature mode, enabled explicitly by options.allow_legacy_signatures] Signed payload exceeds the 16384-byte default max_payload_bytes cap; verifier rejects with PIC_EVIDENCE_FAILED.",
   "source": "Adapted from tests/test_evidence_signature.py::test_sig_evidence_blocks_large_payload.",
   "mode": "evidence",
   "expected": "block",
   "expected_error_code": "PIC_EVIDENCE_FAILED",
   "options": {
     "verify_evidence": true,
-    "strict_trust": true
+    "strict_trust": true,
+    "allow_legacy_signatures": true
   },
   "proposal": {
     "protocol": "PIC/1.0",

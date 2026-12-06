@@ -1,12 +1,13 @@
 {
   "id": "evidence-sig-allow-005-legacy-json-array",
-  "description": "Legacy-mode signature where payload parses as JSON but is a non-object (JSON array). Per spec-evidence.md \u00a76.2.1, non-object JSON values dispatch to legacy mode (raw UTF-8 bytes), proving the discriminator checks for object-type before attestation_version key presence.",
+  "description": "[Compatibility coverage: legacy signature mode, enabled explicitly by options.allow_legacy_signatures] Legacy-mode signature where payload parses as JSON but is a non-object (JSON array). Per spec-evidence.md \u00a76.2.1, non-object JSON values dispatch to legacy mode (raw UTF-8 bytes), proving the discriminator checks for object-type before attestation_version key presence.",
   "source": "Hand-authored against docs/spec-evidence.md \u00a76.2.1 (JSON non-object \u2192 legacy).",
   "mode": "evidence",
   "expected": "allow",
   "options": {
     "verify_evidence": true,
-    "strict_trust": true
+    "strict_trust": true,
+    "allow_legacy_signatures": true
   },
   "proposal": {
     "protocol": "PIC/1.0",

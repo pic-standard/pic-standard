@@ -1,12 +1,13 @@
 {
   "id": "evidence-mixed-allow-002-legacy-and-canonical",
-  "description": "Proposal carries TWO sig evidence entries \u2014 one legacy (no attestation_version), one canonical (with attestation_version='PIC-ATT/1.0'). Verifier dispatches PER-ENTRY: legacy verifies raw UTF-8 bytes, canonical verifies canonicalize(parsed_attestation). Both succeed, both upgrade their respective provenance to trusted, allowing the money-impact proposal.",
+  "description": "[Compatibility coverage: legacy signature mode, enabled explicitly by options.allow_legacy_signatures] Proposal carries TWO sig evidence entries \u2014 one legacy (no attestation_version), one canonical (with attestation_version='PIC-ATT/1.0'). Verifier dispatches PER-ENTRY: legacy verifies raw UTF-8 bytes, canonical verifies canonicalize(parsed_attestation). Both succeed, both upgrade their respective provenance to trusted, allowing the money-impact proposal.",
   "source": "Hand-authored against docs/spec-evidence.md \u00a76.2 (per-entry mode dispatch).",
   "mode": "evidence",
   "expected": "allow",
   "options": {
     "verify_evidence": true,
-    "strict_trust": true
+    "strict_trust": true,
+    "allow_legacy_signatures": true
   },
   "proposal": {
     "protocol": "PIC/1.0",

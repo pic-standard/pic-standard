@@ -1,12 +1,13 @@
 {
   "id": "evidence-sig-allow-001-simple",
-  "description": "Valid Ed25519 signature over payload upgrades matching untrusted provenance to trusted, allowing a money-impact proposal.",
+  "description": "[Compatibility coverage: legacy signature mode, enabled explicitly by options.allow_legacy_signatures] Valid Ed25519 signature over payload upgrades matching untrusted provenance to trusted, allowing a money-impact proposal.",
   "source": "Adapted from tests/test_evidence_signature.py::test_sig_evidence_verifies_ok.",
   "mode": "evidence",
   "expected": "allow",
   "options": {
     "verify_evidence": true,
-    "strict_trust": true
+    "strict_trust": true,
+    "allow_legacy_signatures": true
   },
   "proposal": {
     "protocol": "PIC/1.0",

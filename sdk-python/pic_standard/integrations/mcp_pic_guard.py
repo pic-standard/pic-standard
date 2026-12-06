@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, Optional, Tuple
 
 from pic_standard.canonical import CanonicalizationError, intent_digest_hex, sha256_hex
-from pic_standard.errors import PICError, PICErrorCode, _debug_enabled
+from pic_standard.errors import PICError, PICErrorCode, _debug_enabled, require_bool
 from pic_standard.integrations.mcp_hooks import (
     MCPAllowDecision,
     MCPPreExecuteHook,
@@ -304,6 +304,7 @@ def _evaluate_pic_for_tool_call_with_decision(
     request_id: Optional[str] = None,
     strict_trust: bool = True,
     key_resolver: Any = None,
+    allow_legacy_signatures: bool = False,
 ) -> Tuple[Optional[ActionProposal], Dict[str, Any], MCPAllowDecision, Dict[str, Any]]:
     """Evaluate PIC for a tool call and return the structured allow decision.
 
@@ -373,6 +374,7 @@ def _evaluate_pic_for_tool_call_with_decision(
             evidence_root_dir=evidence_root_dir,
             strict_trust=strict_trust,
             key_resolver=key_resolver,
+            allow_legacy_signatures=allow_legacy_signatures,
         ),
     )
 
@@ -430,6 +432,7 @@ def evaluate_pic_for_tool_call(
     request_id: Optional[str] = None,
     strict_trust: bool = True,
     key_resolver: Any = None,
+    allow_legacy_signatures: bool = False,
 ) -> Tuple[Optional[ActionProposal], Dict[str, Any]]:
     """
     Evaluate PIC for a tool call. Fail-closed via PICError.
@@ -458,6 +461,7 @@ def evaluate_pic_for_tool_call(
         request_id=request_id,
         strict_trust=strict_trust,
         key_resolver=key_resolver,
+        allow_legacy_signatures=allow_legacy_signatures,
     )
     return action_proposal, tool_args
 
@@ -488,6 +492,7 @@ def guard_mcp_tool(
     evidence_root_dir: Optional[Path] = None,
     strict_trust: bool = True,
     key_resolver: Any = None,
+    allow_legacy_signatures: bool = False,
     on_allow: Optional[MCPPreExecuteHook] = None,
 ) -> Callable[..., Any]:
     """
@@ -511,6 +516,8 @@ def guard_mcp_tool(
     policy = policy or PICPolicy()
     limits = limits or PICEvaluateLimits()
     proposal_base_dir = proposal_base_dir or Path(".").resolve()
+    # Operator configuration, validated once when the guard is created.
+    require_bool("allow_legacy_signatures", allow_legacy_signatures)
 
     def wrapped(**kwargs: Any) -> Any:
         request_id = _extract_request_id(kwargs)
@@ -529,6 +536,7 @@ def guard_mcp_tool(
                     request_id=request_id,
                     strict_trust=strict_trust,
                     key_resolver=key_resolver,
+                    allow_legacy_signatures=allow_legacy_signatures,
                 )
             )
         except PICError as e:
@@ -586,6 +594,7 @@ def guard_mcp_tool_async(
     max_tool_ms: Optional[int] = None,
     strict_trust: bool = True,
     key_resolver: Any = None,
+    allow_legacy_signatures: bool = False,
     on_allow: Optional[MCPPreExecuteHook] = None,
 ) -> Callable[..., Awaitable[Any]]:
     """
@@ -605,6 +614,8 @@ def guard_mcp_tool_async(
     policy = policy or PICPolicy()
     limits = limits or PICEvaluateLimits()
     proposal_base_dir = proposal_base_dir or Path(".").resolve()
+    # Operator configuration, validated once when the guard is created.
+    require_bool("allow_legacy_signatures", allow_legacy_signatures)
 
     async def wrapped(**kwargs: Any) -> Any:
         request_id = _extract_request_id(kwargs)
@@ -622,6 +633,7 @@ def guard_mcp_tool_async(
                     request_id=request_id,
                     strict_trust=strict_trust,
                     key_resolver=key_resolver,
+                    allow_legacy_signatures=allow_legacy_signatures,
                 )
             )
         except PICError as e:

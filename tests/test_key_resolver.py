@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Dict
 
 import pytest
-from pic_standard.evidence import EvidenceSystem
+from pic_standard.evidence import EvidenceSystem, PICLegacySignatureWarning
 from pic_standard.keyring import (
     KeyResolver,
     StaticKeyRingResolver,
@@ -139,7 +139,9 @@ def test_evidence_system_with_injected_resolver(tmp_path: Path):
 
     proposal = _proposal_with_sig(payload=payload, signature_b64=sig_b64, key_id="injected_key")
 
-    es = EvidenceSystem(key_resolver=resolver)
+    # Legacy payload on purpose: this test is about key resolution.
+    with pytest.warns(PICLegacySignatureWarning):
+        es = EvidenceSystem(key_resolver=resolver, allow_legacy_signatures=True)
     report = es.verify_all(proposal, base_dir=tmp_path)
 
     assert report.ok is True
@@ -163,7 +165,9 @@ def test_evidence_system_default_resolver(monkeypatch, tmp_path: Path):
 
     proposal = _proposal_with_sig(payload=payload, signature_b64=sig_b64, key_id="default_key")
 
-    es = EvidenceSystem()  # no args — lazy default
+    # Lazy default resolver; legacy payload on purpose (key-resolution test).
+    with pytest.warns(PICLegacySignatureWarning):
+        es = EvidenceSystem(allow_legacy_signatures=True)
     report = es.verify_all(proposal, base_dir=tmp_path)
 
     assert report.ok is True
@@ -257,7 +261,10 @@ def test_hash_only_does_not_load_keyring(monkeypatch, tmp_path: Path):
         key_id="any_key",
     )
 
-    es2 = EvidenceSystem()
+    # Legacy mode is enabled so the entry reaches key resolution; with the
+    # default it would be rejected before any key lookup.
+    with pytest.warns(PICLegacySignatureWarning):
+        es2 = EvidenceSystem(allow_legacy_signatures=True)
     report2 = es2.verify_all(sig_proposal, base_dir=tmp_path)
 
     assert report2.ok is False

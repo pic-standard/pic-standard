@@ -1,13 +1,14 @@
 {
   "id": "evidence-sig-block-001-payload-tampered",
-  "description": "Signature was made over a different payload than the one embedded; verifier rejects with PIC_EVIDENCE_FAILED.",
+  "description": "[Compatibility coverage: legacy signature mode, enabled explicitly by options.allow_legacy_signatures] Signature was made over a different payload than the one embedded; verifier rejects with PIC_EVIDENCE_FAILED.",
   "source": "Adapted from tests/test_evidence_signature.py::test_sig_evidence_fails_when_payload_tampered.",
   "mode": "evidence",
   "expected": "block",
   "expected_error_code": "PIC_EVIDENCE_FAILED",
   "options": {
     "verify_evidence": true,
-    "strict_trust": true
+    "strict_trust": true,
+    "allow_legacy_signatures": true
   },
   "proposal": {
     "protocol": "PIC/1.0",

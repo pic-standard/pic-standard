@@ -100,3 +100,15 @@ def _debug_enabled() -> bool:
     """
     v = (os.getenv("PIC_DEBUG") or "").strip().lower()
     return v in {"1", "true", "yes", "on"}
+
+
+def require_bool(name: str, value: object) -> bool:
+    """Return ``value`` if it is a real ``bool``; otherwise raise ``ValueError``.
+
+    Used for options that relax a secure default. Truthiness is not accepted:
+    a string such as ``"false"``, the integer ``1`` or a non-empty list must
+    never switch a compatibility mode on by accident.
+    """
+    if not isinstance(value, bool):
+        raise ValueError(f"{name} must be a bool, got {type(value).__name__}: {value!r}")
+    return value
