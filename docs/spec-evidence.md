@@ -896,6 +896,13 @@ coverage, not default behaviour.
 | `evidence-sig-block-019-canonical-expires-at-whitespace-padded` | §6.4 (strict RFC 3339), §11 |
 | `evidence-sig-block-020-canonical-invalid-digest-shape` | §6.4 (digest-field shape), §11 |
 | `evidence-sig-block-021-canonical-expires-at-naive` | §6.4 (strict RFC 3339, timezone required), §11 |
+| `evidence-sig-block-029-urlsafe-base64` (compatibility) | §4.1.2 (URL-safe alphabet rejected), §11 |
+| `evidence-sig-block-030-unpadded-base64` (compatibility) | §4.1.2 (missing padding rejected), §11 |
+| `evidence-sig-block-031-overpadded-base64` (compatibility) | §4.1.2 (excess padding rejected), §11 |
+| `evidence-sig-block-032-whitespace-in-base64` (compatibility) | §4.1.2 (whitespace rejected), §11 |
+| `evidence-sig-block-033-wrong-decoded-length` (compatibility) | §4.1.2 (decoded length must be 64 bytes), §11 |
+| `evidence-block-034-orphaned-evidence-no-trust-upgrade` (compatibility) | §6, §8 (verified evidence whose `id` matches no provenance entry upgrades nothing), `spec-core.md` §5.2 |
+| `evidence-allow-010-hash-raw-bytes-bom-crlf` | §4.1.1 (no normalization of file contents), §5 (bytes read in binary mode) |
 | `evidence-sig-block-035-legacy-rejected-by-default` | §6.2 (legacy mode requires explicit opt-in), §11 |
 | `evidence-sig-block-036-legacy-json-object-rejected-by-default` | §6.2 (legacy mode requires explicit opt-in; JSON object without `attestation_version`), §11 |
 
