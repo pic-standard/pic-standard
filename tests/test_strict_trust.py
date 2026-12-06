@@ -8,6 +8,7 @@ import warnings
 import pytest
 from conftest import make_proposal
 from pic_standard.errors import PICErrorCode
+from pic_standard.evidence import PICLegacySignatureWarning
 from pic_standard.pipeline import (
     PICLegacyTrustModeWarning,
     PipelineOptions,
@@ -77,14 +78,19 @@ class TestStrictTrust:
             ],
         )
 
-        result = verify_proposal(
-            proposal,
-            options=PipelineOptions(
-                strict_trust=True,
-                verify_evidence=True,
-                key_resolver=resolver,
-            ),
-        )
+        # The signature here is a legacy-mode payload, so legacy mode is enabled
+        # explicitly. Trust upgrade from canonical attestations is covered in
+        # tests/test_impact_binding.py and tests/test_examples_canonical.py.
+        with pytest.warns(PICLegacySignatureWarning):
+            result = verify_proposal(
+                proposal,
+                options=PipelineOptions(
+                    strict_trust=True,
+                    verify_evidence=True,
+                    key_resolver=resolver,
+                    allow_legacy_signatures=True,
+                ),
+            )
         assert result.ok, f"Expected allow, got: {result.error}"
 
     def test_strict_trust_low_impact_passes(self) -> None:

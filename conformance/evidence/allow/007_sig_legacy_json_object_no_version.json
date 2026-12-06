@@ -1,12 +1,13 @@
 {
   "id": "evidence-sig-allow-004-legacy-json-object-no-version",
-  "description": "Legacy-mode signature where payload IS a JSON object but does NOT contain an attestation_version key. Per spec-evidence.md \u00a76.2.1, this dispatches to legacy mode (signature over raw UTF-8 bytes of the payload string), NOT canonical mode.",
+  "description": "[Compatibility coverage: legacy signature mode, enabled explicitly by options.allow_legacy_signatures] Legacy-mode signature where payload IS a JSON object but does NOT contain an attestation_version key. Per spec-evidence.md \u00a76.2.1, this dispatches to legacy mode (signature over raw UTF-8 bytes of the payload string), NOT canonical mode.",
   "source": "Hand-authored against docs/spec-evidence.md \u00a76.2.1 (legacy mode discriminator).",
   "mode": "evidence",
   "expected": "allow",
   "options": {
     "verify_evidence": true,
-    "strict_trust": true
+    "strict_trust": true,
+    "allow_legacy_signatures": true
   },
   "proposal": {
     "protocol": "PIC/1.0",

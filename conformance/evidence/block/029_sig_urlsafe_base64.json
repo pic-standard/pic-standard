@@ -1,13 +1,14 @@
 {
   "id": "evidence-sig-block-029-urlsafe-base64",
-  "description": "Signature Base64 uses the URL-safe alphabet character '-' instead of the standard '+' or '/'. Per docs/spec-evidence.md §4.1.2, the encoded value is validated as represented on the wire; URL-safe characters are non-conformant. Under v0.9.0a2 _b64decode rejects them fail-closed before any signature verification runs (Phase 2.3).",
+  "description": "[Compatibility coverage: legacy signature mode, enabled explicitly by options.allow_legacy_signatures] Signature Base64 uses the URL-safe alphabet character '-' instead of the standard '+' or '/'. Per docs/spec-evidence.md §4.1.2, the encoded value is validated as represented on the wire; URL-safe characters are non-conformant. Under v0.9.0a2 _b64decode rejects them fail-closed before any signature verification runs (Phase 2.3).",
   "source": "PIC maintainer follow-up MAINT-F2: _b64decode previously remapped URL-safe alphabet (-/_) to standard (+/) before decoding, silently accepting non-conformant signatures. Per docs/spec-evidence.md §4.1.2, standard RFC 4648 alphabet is required; v0.9.0a2 removes the remap in Phase 2.3.",
   "mode": "evidence",
   "expected": "block",
   "expected_error_code": "PIC_EVIDENCE_FAILED",
   "options": {
     "verify_evidence": true,
-    "strict_trust": true
+    "strict_trust": true,
+    "allow_legacy_signatures": true
   },
   "proposal": {
     "protocol": "PIC/1.0",

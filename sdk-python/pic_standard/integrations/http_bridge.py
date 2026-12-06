@@ -59,7 +59,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from pic_standard.config import load_policy
-from pic_standard.errors import PICError, PICErrorCode, _debug_enabled
+from pic_standard.errors import PICError, PICErrorCode, _debug_enabled, require_bool
 from pic_standard.integrations.mcp_pic_guard import (
     PICEvaluateLimits,
     evaluate_pic_for_tool_call,
@@ -281,6 +281,7 @@ def handle_verify(
     evidence_root_dir: Optional[Path],
     request_id: Optional[str] = None,
     strict_trust: bool = True,
+    allow_legacy_signatures: bool = False,
 ) -> Dict[str, Any]:
     """
     Run PIC verification and return a structured response dict.
@@ -301,6 +302,10 @@ def handle_verify(
     tool_name = body.get("tool_name")
     tool_args = body.get("tool_args")
 
+    # The tool name is used exactly as received: for policy admission, tool
+    # binding, logs and audit. ``strip()`` is used here only to detect an empty
+    # or whitespace-only name; its result is never assigned or used as the name
+    # (docs/spec-core.md §7.2).
     if not isinstance(tool_name, str) or not tool_name.strip():
         error_message = "Missing or empty 'tool_name'"
         eval_ms = int((time.perf_counter() - t0) * 1000)
@@ -325,7 +330,7 @@ def handle_verify(
         eval_ms = int((time.perf_counter() - t0) * 1000)
         _log_audit(
             request_id=request_id,
-            tool=tool_name.strip(),
+            tool=tool_name,
             allowed=False,
             eval_ms=eval_ms,
             code=PICErrorCode.INVALID_REQUEST.value,
@@ -341,7 +346,7 @@ def handle_verify(
 
     try:
         evaluate_pic_for_tool_call(
-            tool_name=tool_name.strip(),
+            tool_name=tool_name,
             tool_args=tool_args,
             policy=policy,
             limits=limits,
@@ -349,12 +354,13 @@ def handle_verify(
             proposal_base_dir=proposal_base_dir,
             evidence_root_dir=evidence_root_dir,
             strict_trust=strict_trust,
+            allow_legacy_signatures=allow_legacy_signatures,
         )
         eval_ms = int((time.perf_counter() - t0) * 1000)
-        log.info("ALLOW tool=%s eval_ms=%d", tool_name.strip(), eval_ms)
+        log.info("ALLOW tool=%s eval_ms=%d", tool_name, eval_ms)
         _log_audit(
             request_id=request_id,
-            tool=tool_name.strip(),
+            tool=tool_name,
             allowed=True,
             eval_ms=eval_ms,
             event="verification_allowed",
@@ -368,10 +374,10 @@ def handle_verify(
 
     except PICError as e:
         eval_ms = int((time.perf_counter() - t0) * 1000)
-        log.info("BLOCK tool=%s code=%s eval_ms=%d", tool_name.strip(), e.code.value, eval_ms)
+        log.info("BLOCK tool=%s code=%s eval_ms=%d", tool_name, e.code.value, eval_ms)
         _log_audit(
             request_id=request_id,
-            tool=tool_name.strip(),
+            tool=tool_name,
             allowed=False,
             eval_ms=eval_ms,
             code=e.code.value,
@@ -390,10 +396,10 @@ def handle_verify(
 
     except Exception as e:
         eval_ms = int((time.perf_counter() - t0) * 1000)
-        log.exception("BLOCK tool=%s reason=internal_error eval_ms=%d", tool_name.strip(), eval_ms)
+        log.exception("BLOCK tool=%s reason=internal_error eval_ms=%d", tool_name, eval_ms)
         _log_audit(
             request_id=request_id,
-            tool=tool_name.strip(),
+            tool=tool_name,
             allowed=False,
             eval_ms=eval_ms,
             code=PICErrorCode.INTERNAL_ERROR.value,
@@ -603,6 +609,7 @@ class PICBridgeHandler(BaseHTTPRequestHandler):
             proposal_base_dir=srv.proposal_base_dir,
             evidence_root_dir=srv.evidence_root_dir,
             request_id=request_id,
+            allow_legacy_signatures=srv.allow_legacy_signatures,
         )
         _json_response(self, 200, result, request_id=request_id)
 
@@ -660,7 +667,14 @@ class PICBridgeServer(HTTPServer):
         verify_evidence: bool = False,
         proposal_base_dir: Optional[Path] = None,
         evidence_root_dir: Optional[Path] = None,
+        allow_legacy_signatures: bool = False,
     ) -> None:
+        # Server configuration only. Nothing in a request body can change it.
+        # Validated before the base class binds the listening socket, so an
+        # invalid configuration never opens a port.
+        self.allow_legacy_signatures = require_bool(
+            "allow_legacy_signatures", allow_legacy_signatures
+        )
         super().__init__(server_address, PICBridgeHandler)
         self.policy = policy
         self.limits = limits or PICEvaluateLimits()
@@ -683,6 +697,7 @@ def start_bridge(
     verify_evidence: bool = False,
     proposal_base_dir: Optional[Path] = None,
     evidence_root_dir: Optional[Path] = None,
+    allow_legacy_signatures: bool = False,
 ) -> None:
     """
     Start the PIC HTTP bridge server (blocking).
@@ -714,6 +729,7 @@ def start_bridge(
         verify_evidence=verify_evidence,
         proposal_base_dir=proposal_base_dir,
         evidence_root_dir=evidence_root_dir,
+        allow_legacy_signatures=allow_legacy_signatures,
     )
 
     log.info("PIC HTTP bridge listening on %s:%d", host, port)

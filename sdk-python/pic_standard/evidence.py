@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import re
+import warnings
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,6 +15,7 @@ from urllib.parse import urlparse
 from pydantic import BaseModel, Field
 
 from pic_standard.canonical import canonicalize
+from pic_standard.errors import require_bool
 from pic_standard.keyring import KeyResolver, StaticKeyRingResolver, TrustedKeyRing
 
 # ----------------------------
@@ -49,6 +51,20 @@ class SigEvidenceRef(BaseModel):
 
 
 EvidenceRef = Union[HashEvidenceRef, SigEvidenceRef]
+
+
+class PICLegacySignatureWarning(FutureWarning):
+    """Emitted when legacy signature evidence is explicitly enabled.
+
+    A legacy signature covers the raw bytes of its payload and nothing else:
+    it is not bound to the proposal's tool, arguments, impact, claims or
+    provenance. A valid signature over a legacy-mode payload can be reused
+    with a different proposal. Canonical ``PIC-ATT/1.0`` attestations keep
+    their binding checks and are not affected. Legacy signatures are
+    rejected by default; ``allow_legacy_signatures=True`` is a compatibility
+    opt-in, and this warning marks each explicit use of it. Migrate signers
+    to canonical attestations.
+    """
 
 
 # ----------------------------
@@ -533,6 +549,11 @@ class EvidenceSystem:
               (PIC-ATT/1.0) — see _canonical_attestation_bytes and
               _verify_canonical_attestation_binding.
 
+    Legacy (non-attestation) signature payloads are rejected unless
+    ``allow_legacy_signatures=True``. They are not bound to the proposal, so
+    enabling them is a compatibility decision and emits
+    ``PICLegacySignatureWarning``.
+
     Hardening:
       - sandbox file:// under evidence_root_dir
       - max_file_bytes
@@ -547,8 +568,22 @@ class EvidenceSystem:
         max_payload_bytes: int = 16 * 1024,  # 16KB payload cap (DoS guard)
         allow_file_evidence: bool = True,
         allow_sig_evidence: bool = True,
+        allow_legacy_signatures: bool = False,
     ) -> None:
         self._key_resolver = key_resolver  # None = lazy default on first sig
+        # A real bool is required: a truthy string or number must never
+        # enable the compatibility mode.
+        self.allow_legacy_signatures = require_bool(
+            "allow_legacy_signatures", allow_legacy_signatures
+        )
+        if self.allow_legacy_signatures:
+            warnings.warn(
+                "allow_legacy_signatures=True accepts legacy signature evidence. A valid "
+                "signature over a legacy-mode payload can be reused with a different "
+                "proposal. The secure default is False.",
+                PICLegacySignatureWarning,
+                stacklevel=2,
+            )
         self.max_file_bytes = int(max_file_bytes)
         self.max_payload_bytes = int(max_payload_bytes)
         self.allow_file_evidence = bool(allow_file_evidence)
@@ -675,7 +710,20 @@ class EvidenceSystem:
                         max_payload_bytes=self.max_payload_bytes,
                     )
                 else:
-                    # Legacy mode: raw UTF-8 bytes of the payload string.
+                    # Legacy mode: raw UTF-8 bytes of the payload string. A legacy
+                    # signature is not bound to the proposal, so it is rejected
+                    # unless the operator explicitly enabled the compatibility
+                    # mode. This is decided before the key is resolved or the
+                    # signature is checked. The attribute is re-validated here
+                    # because it can be reassigned after construction: a
+                    # truthy non-bool such as "false" must fail the entry, not
+                    # enable the compatibility mode.
+                    if not require_bool("allow_legacy_signatures", self.allow_legacy_signatures):
+                        raise ValueError(
+                            "legacy signature payload rejected: the payload is not a "
+                            "PIC-ATT/1.0 attestation and legacy signatures are disabled "
+                            "(allow_legacy_signatures=False)"
+                        )
                     payload_bytes = raw_payload_bytes
 
                 pub_raw = self._resolve_public_key(ev.key_id)

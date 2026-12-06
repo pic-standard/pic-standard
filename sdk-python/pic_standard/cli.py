@@ -8,13 +8,18 @@ from pathlib import Path
 from jsonschema import ValidationError
 from jsonschema import validate as js_validate
 
-from .config import dump_policy, load_policy
+from .config import dump_policy, example_policy, load_policy
 from .errors import PICErrorCode
 from .evidence import EvidenceSystem
 
 # NEW: keys command
 from .keyring import KeyRingError, TrustedKeyRing
 from .pipeline import PipelineOptions, _load_packaged_schema, verify_proposal
+
+_LEGACY_SIGNATURES_HELP = (
+    "Compatibility mode: accept legacy signature evidence, which is not bound to "
+    "the proposal. Off by default."
+)
 
 
 def load_json(path: Path) -> dict:
@@ -40,7 +45,7 @@ def cmd_schema(proposal_path: Path) -> int:
         return 2
 
 
-def cmd_evidence_verify(proposal_path: Path) -> int:
+def cmd_evidence_verify(proposal_path: Path, *, allow_legacy_signatures: bool = False) -> int:
     # Always validate schema first (consistent UX)
     code = cmd_schema(proposal_path)
     if code != 0:
@@ -48,7 +53,7 @@ def cmd_evidence_verify(proposal_path: Path) -> int:
 
     proposal = load_json(proposal_path)
 
-    es = EvidenceSystem()
+    es = EvidenceSystem(allow_legacy_signatures=allow_legacy_signatures)
     report = es.verify_all(proposal, base_dir=proposal_path.parent)
 
     if not report.results:
@@ -76,6 +81,7 @@ def cmd_verify(
     verify_evidence: bool = False,
     legacy_trust: bool = False,
     json_output: bool = False,
+    allow_legacy_signatures: bool = False,
 ) -> int:
     # Intentionally run schema command first for stable human-readable CLI UX /
     # exit-code messaging. JSON mode delegates schema validation to the shared
@@ -94,6 +100,7 @@ def cmd_verify(
             proposal_base_dir=proposal_path.parent,
             evidence_root_dir=proposal_path.parent,
             strict_trust=not legacy_trust,
+            allow_legacy_signatures=allow_legacy_signatures,
         ),
     )
 
@@ -158,16 +165,7 @@ def cmd_policy(*, repo_root: Path, write_example: bool = False) -> int:
     Show the effective policy (and where it was loaded from).
     """
     if write_example:
-        example = {
-            "impact_by_tool": {
-                "payments_send": "money",
-                "customer_export": "privacy",
-                "aws_batch_run": "compute",
-            },
-            "require_pic_for_impacts": ["money", "privacy", "irreversible"],
-            "require_evidence_for_impacts": ["money", "privacy", "irreversible"],
-        }
-        print(json.dumps(example, indent=2, ensure_ascii=True))
+        print(json.dumps(example_policy(), indent=2, ensure_ascii=True))
         return 0
 
     policy = load_policy(repo_root=repo_root)
@@ -267,7 +265,14 @@ def cmd_keys(*, repo_root: Path, write_example: bool = False) -> int:
 # ------------------------------
 # HTTP bridge command
 # ------------------------------
-def cmd_serve(*, host: str, port: int, repo_root: Path, verify_evidence: bool = False) -> int:
+def cmd_serve(
+    *,
+    host: str,
+    port: int,
+    repo_root: Path,
+    verify_evidence: bool = False,
+    allow_legacy_signatures: bool = False,
+) -> int:
     """Start the PIC HTTP bridge server."""
     from .integrations.http_bridge import start_bridge
 
@@ -282,6 +287,7 @@ def cmd_serve(*, host: str, port: int, repo_root: Path, verify_evidence: bool = 
         verify_evidence=verify_evidence,
         proposal_base_dir=repo_root,
         evidence_root_dir=repo_root,
+        allow_legacy_signatures=allow_legacy_signatures,
     )
     return 0  # unreachable unless KeyboardInterrupt
 
@@ -320,9 +326,19 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Output the verification result as structured JSON.",
     )
+    s2.add_argument(
+        "--allow-legacy-signatures",
+        action="store_true",
+        help=_LEGACY_SIGNATURES_HELP,
+    )
 
     s3 = sub.add_parser("evidence-verify", help="Verify evidence only (v0.3: sha256)")
     s3.add_argument("proposal", type=Path)
+    s3.add_argument(
+        "--allow-legacy-signatures",
+        action="store_true",
+        help=_LEGACY_SIGNATURES_HELP,
+    )
 
     s4 = sub.add_parser(
         "policy", help="Show the effective policy loaded from pic_policy.json / PIC_POLICY_PATH"
@@ -379,6 +395,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Enable evidence verification for incoming proposals.",
     )
+    s6.add_argument(
+        "--allow-legacy-signatures",
+        action="store_true",
+        help=_LEGACY_SIGNATURES_HELP,
+    )
 
     return p
 
@@ -389,13 +410,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "schema":
         return cmd_schema(args.proposal)
     if args.command == "evidence-verify":
-        return cmd_evidence_verify(args.proposal)
+        return cmd_evidence_verify(
+            args.proposal,
+            allow_legacy_signatures=getattr(args, "allow_legacy_signatures", False),
+        )
     if args.command == "verify":
         return cmd_verify(
             args.proposal,
             verify_evidence=getattr(args, "verify_evidence", False),
             legacy_trust=getattr(args, "legacy_trust", False),
             json_output=getattr(args, "json", False),
+            allow_legacy_signatures=getattr(args, "allow_legacy_signatures", False),
         )
     if args.command == "policy":
         return cmd_policy(
@@ -413,6 +438,7 @@ def main(argv: list[str] | None = None) -> int:
             port=args.port,
             repo_root=args.repo_root,
             verify_evidence=getattr(args, "verify_evidence", False),
+            allow_legacy_signatures=getattr(args, "allow_legacy_signatures", False),
         )
 
     raise SystemExit("Unknown command")

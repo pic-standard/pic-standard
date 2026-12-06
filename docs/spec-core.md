@@ -518,14 +518,14 @@ Codes relevant to this specification snapshot:
   DoS-hardening enforcement described in §8.
 - `PIC_INTERNAL_ERROR` — unexpected exception caught at the pipeline
   or integration boundary. Defensive catch-all.
-- `PIC_POLICY_VIOLATION` — **Reserved.** Defined in the enum and
-  TypeScript mirror for backward compatibility with earlier PIC
-  versions. The current Python reference implementation does NOT
-  emit this code; policy-rule rejections are reported as
-  `PIC_VERIFIER_FAILED` (see CHANGELOG v0.6.x). Implementations
-  MUST NOT rely on receiving this code from the reference verifier;
-  they MAY emit it themselves for distinct policy-rule rejection
-  paths if their architecture separates "policy" from "verifier."
+- `PIC_POLICY_VIOLATION`: operator policy denied the dispatch of a
+  tool. Emitted when a tool is dispatched that the operator's policy
+  does not admit (see §11.1). It is a decision about the tool, not
+  about the proposal: it is emitted with or without a proposal, and
+  whatever evidence a proposal carries. Before v0.10.0 this code was
+  reserved and the reference implementation did not emit it.
+  Implementations MAY also emit it for other operator-defined policy
+  rejections that are distinct from the protocol rules above.
 
 The freeform human-readable messages accompanying each error code
 are **Informative**. They MAY vary across implementations, language
@@ -587,8 +587,14 @@ transport / envelope failure before the PIC pipeline begins.
 `PIC_LIMIT_EXCEEDED` short-circuits at the configured guard limit
 that was exceeded, whether proposal size / count limits or the
 evaluation time budget. `PIC_INTERNAL_ERROR` is a defensive
-catch-all; `PIC_POLICY_VIOLATION` is reserved for downstream
-adapters.
+catch-all.
+
+`PIC_POLICY_VIOLATION` for tool admission (§11.1) is decided from
+the operator's policy and the tool being dispatched, independently
+of proposal validity. Implementations MUST evaluate it before
+examining proposal content, so a tool that policy does not admit is
+rejected with `PIC_POLICY_VIOLATION` even when the accompanying
+proposal is malformed or would fail a check in the ordering above.
 
 An invalid verifier configuration is not a proposal failure and has
 no position in this ordering. A verifier that is given contradictory
@@ -699,6 +705,46 @@ proposal and rejects when its policy is violated. It cannot do so
 by treating an `untrusted` provenance as `trusted` for its own
 purposes — that would be a reinterpretation of the protocol field's
 meaning.
+
+### 11.1 Tool admission
+
+A dispatch boundary is any point where an implementation is about to
+invoke a tool: a tool guard, a verification bridge acting for a
+dispatcher, or a tool-execution node. At a dispatch boundary the
+operator's policy decides whether the tool may be dispatched at all.
+
+- Implementations MUST deny by default a tool that the operator's
+  policy does not list, and MUST reject it with
+  `PIC_POLICY_VIOLATION` (see §9).
+- A boundary with no policy configured has no listed tools and
+  therefore denies every tool.
+- Tool names MUST be compared exactly, per §7.2: no trimming, case
+  folding, prefix matching or alias expansion. A boundary MUST use
+  the tool name as received, and MUST NOT normalize it before
+  admission or binding.
+- Evidence MUST NOT substitute for admission. A tool that policy
+  does not admit stays denied even when the proposal carries a
+  valid signature.
+- Implementations MAY offer an explicit compatibility option that
+  admits unlisted tools. It MUST be off by default, and it MUST lift
+  only this denial: tool binding, argument binding, evidence
+  requirements, impact binding and the causal-taint check still
+  apply.
+
+Admission is not authorization. A listed tool passes this check and
+is then governed by its impact class and every other applicable
+rule in this specification.
+
+Standalone verification without an associated tool dispatch is
+outside this admission rule. Dispatching integrations MUST apply
+the default policy when none is configured.
+
+**Implementation Note (Informative).** The reference implementation
+names the option `unmapped_tool_behavior`, with the values `deny`
+(default) and `passthrough`, and lists tools in `impact_by_tool`.
+Under `passthrough`, unlisted tools may proceed without a proposal;
+if a proposal is supplied, all applicable verification checks still
+run.
 
 ---
 
@@ -917,8 +963,8 @@ transport / envelope failure before the PIC pipeline begins.
 `PIC_LIMIT_EXCEEDED` short-circuits at the configured guard limit
 that was exceeded, whether proposal size / count limits or the
 evaluation time budget. `PIC_INTERNAL_ERROR` is a defensive
-catch-all; `PIC_POLICY_VIOLATION` is reserved for downstream
-adapters.
+catch-all; `PIC_POLICY_VIOLATION` was reserved at the time of this
+resolution; see §9.2 for its current treatment.
 
 Historical context (pre-resolution): before v0.9.0a1, precedence
 was pinned only for the cases covered by conformance vectors; edge

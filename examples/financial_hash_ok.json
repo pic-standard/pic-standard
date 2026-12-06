@@ -11,7 +11,7 @@
     ],
     "claims": [
         {
-            "text": "Invoice 123 is approved for $500 (hash-integrity verified, signed by demo_hash_signer_v1)",
+            "text": "Invoice 123 is approved for $500 (hash-integrity verified, signed by demo_hash_signer_v2)",
             "evidence": [
                 "invoice_123"
             ]
@@ -34,12 +34,12 @@
         {
             "id": "invoice_123",
             "type": "sig",
-            "ref": "inline:invoice_signer_payload",
-            "payload": "invoice_123 approved by demo_hash_signer_v1 for $500",
+            "ref": "inline:attestation",
+            "payload": "{\"args_digest\":\"0780491803d7a0848aa262e346d8b1a3d7cfa31fe7655948de034ec7c10f84d0\",\"attestation_version\":\"PIC-ATT/1.0\",\"claims_digest\":\"680584339a785cc9295836857ef597f823c2a26421b112bced56fdac281249d5\",\"expires_at\":\"2099-01-01T00:00:00Z\",\"impact\":\"money\",\"intent_digest\":\"44b0873f07a83a91a5f11312ee722df370b8b64551651dbd35e143d69d786369\",\"provenance_ids\":[\"invoice_123\"],\"tool\":\"payments_send\"}",
             "alg": "ed25519",
-            "signature": "UVsCrzXuFJuJxJC08U7F0KYebiS2Xbu6Qe4dFScnchyl6rMmcTCKFxpNsgaDGl62P+om5MZ/m4Mc1rLxspxKCQ==",
-            "key_id": "demo_hash_signer_v1",
-            "signer": "demo_hash_signer_v1",
+            "signature": "iUzZK6QQMs0ETOZ3mgtucCfffpzJifYu0Ss7rB57HhM+f8HJYRAFGcAM16oVZplUaTv95rz2jKzO8J6gMQmEDw==",
+            "key_id": "demo_hash_signer_v2",
+            "signer": "demo_hash_signer_v2",
             "attestor": "demo"
         }
     ]

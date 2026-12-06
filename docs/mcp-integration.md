@@ -330,7 +330,8 @@ Policy is loaded from `pic_policy.json` (see `pic_policy.example.json` in the re
     "customer_export": "privacy"
   },
   "require_pic_for_impacts": ["money", "privacy", "irreversible"],
-  "require_evidence_for_impacts": ["money"]
+  "require_evidence_for_impacts": ["money"],
+  "unmapped_tool_behavior": "deny"
 }
 ```
 
@@ -338,11 +339,17 @@ Policy is loaded from `pic_policy.json` (see `pic_policy.example.json` in the re
 
 **Valid impacts.** Every impact value must be one of `read`, `write`, `external`, `compute`, `money`, `privacy` or `irreversible`, in lowercase. Any other value in `impact_by_tool`, `require_pic_for_impacts` or `require_evidence_for_impacts` raises `ValueError` when the policy is constructed or loaded, so a misspelled impact stops the guard at startup.
 
+**Strict parsing.** Only `impact_by_tool`, `require_pic_for_impacts`, `require_evidence_for_impacts` and `unmapped_tool_behavior` are accepted. Unknown keys, invalid field types and invalid impact values raise `ValueError`; values are not coerced. An absent, null or empty `require_*` list falls back to `money`, `privacy` and `irreversible`.
+
+**Unmapped tools.** A tool that is not listed in `impact_by_tool` is denied with `PIC_POLICY_VIOLATION`, with or without a proposal and even if the proposal is validly signed. A guard created without a policy therefore denies every tool: list each tool you expose, including read-only ones (for example `"docs_search": "read"`). Tool names are matched exactly. Being listed admits a tool; it does not authorize a call. To restore the behaviour before 0.10, set `"unmapped_tool_behavior": "passthrough"`. Unlisted tools may then proceed without a proposal. If a proposal is supplied, all applicable verification checks still run.
+
 **Impact binding.** When a tool is listed in `impact_by_tool`, a proposal for that tool must declare exactly that impact. A proposal declaring any other class is blocked with `PIC_VERIFIER_FAILED`, even if it carries a valid signature. Impact classes are categories, not a severity order.
 
 **Execution context.** The guards pass the wrapped tool's name to the verifier for you, as both `tool_name` and `expected_tool`. If you call `verify_proposal` directly from a dispatching integration, supply both with the name of the tool actually being dispatched. `tool_name` alone enables the policy lookup, and therefore impact binding, but does not enable the separate tool-binding check; that check runs only when `expected_tool` is set. Without either, the policy mapping cannot be applied. When both are set they must be equal: conflicting values raise `ValueError` at construction and produce a `PIC_INTERNAL_ERROR` result at call time, before evidence processing, hooks, or tool dispatch. Do not modify a `PipelineOptions` or `PICPolicy` object while a verification that uses it is in progress.
 
-If no PIC proposal is provided and the tool is not policy-gated as requiring PIC, the call passes through. If a PIC proposal is present, it is always verified regardless of policy.
+For a listed tool: if no PIC proposal is provided and the tool's impact is not in `require_pic_for_impacts`, the call proceeds. If a PIC proposal is present, it is always verified.
+
+**Legacy signature evidence.** Signature evidence must be a canonical `PIC-ATT/1.0` attestation. A legacy signature (over a payload that is not an attestation) is not bound to the proposal and is rejected with `PIC_EVIDENCE_FAILED`. To accept legacy signatures while signers migrate, pass `allow_legacy_signatures=True` to `guard_mcp_tool` or `guard_mcp_tool_async`. It defaults to `False`, must be a real boolean, and is set where the guard is created: a proposal cannot enable it. Constructing an evidence system with legacy verification enabled emits `PICLegacySignatureWarning`, subject to Python warning filters. See the [0.10 migration guide](migration-0.10.md).
 
 ---
 

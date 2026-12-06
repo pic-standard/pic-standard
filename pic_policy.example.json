@@ -13,5 +13,6 @@
         "money",
         "privacy",
         "irreversible"
-    ]
+    ],
+    "unmapped_tool_behavior": "deny"
 }

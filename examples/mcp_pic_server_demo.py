@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import sys
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -41,9 +42,10 @@ except ModuleNotFoundError:
         log.info("Demo bootstrap: added %s to sys.path", sdk_python)
 
 from mcp.server.fastmcp import FastMCP
-from pic_standard.config import dump_policy, load_policy
+from pic_standard.config import DEFAULT_FILENAMES, dump_policy, load_policy
 from pic_standard.integrations.mcp_pic_guard import guard_mcp_tool
 from pic_standard.keyring import StaticKeyRingResolver, TrustedKeyRing
+from pic_standard.policy import PICPolicy
 
 mcp = FastMCP("pic-mcp-demo")
 
@@ -52,7 +54,28 @@ def _payments_send(amount: int) -> str:
     return f"sent ${amount}"
 
 
-POLICY = load_policy(repo_root=REPO_ROOT)
+def _load_demo_policy() -> PICPolicy:
+    """Load the demo policy without changing the loader's precedence.
+
+    Unmapped tools are denied by default, so the demo needs a policy that
+    maps payments_send. Selected configuration always wins and its errors
+    surface: PIC_POLICY_PATH, then pic_policy.json / pic_policy.local.json
+    in the repository root. A selected file that is missing or malformed
+    fails here; the example is never substituted for it.
+
+    Only when nothing was selected or found does the demo fall back to the
+    example policy shipped with the repository. This fallback is specific
+    to the demo: production loaders keep the empty default, which denies.
+    """
+    selected = bool(os.getenv("PIC_POLICY_PATH")) or any(
+        (REPO_ROOT / name).exists() for name in DEFAULT_FILENAMES
+    )
+    if selected:
+        return load_policy(repo_root=REPO_ROOT)
+    return load_policy(explicit_path=REPO_ROOT / "pic_policy.example.json")
+
+
+POLICY = _load_demo_policy()
 log.info("Loaded policy: %s", dump_policy(POLICY))
 
 # Load the demo trusted keyring so signature evidence in Case 3

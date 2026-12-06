@@ -11,7 +11,7 @@
     ],
     "claims": [
         {
-            "text": "Pay $600 (tampered)",
+            "text": "Pay $500",
             "evidence": [
                 "approval_123"
             ]
@@ -27,12 +27,12 @@
         {
             "id": "approval_123",
             "type": "sig",
-            "ref": "inline:approval_payload",
-            "payload": "amount=600;currency=USD;invoice=123",
+            "ref": "inline:attestation",
+            "payload": "{\"args_digest\":\"0780491803d7a0848aa262e346d8b1a3d7cfa31fe7655948de034ec7c10f84d0\",\"attestation_version\":\"PIC-ATT/1.0\",\"claims_digest\":\"e31c680e181f2485b557b1c622adc07f7c6145c1aba908630e30095d37b35c88\",\"expires_at\":\"2099-01-01T00:00:00Z\",\"impact\":\"money\",\"intent_digest\":\"794a94caba27cf28d0e86433232ba1d3cd1c86ff0c2c800c288afc6333241f4d\",\"provenance_ids\":[\"approval_123\"],\"tool\":\"payments_send\"}",
             "alg": "ed25519",
-            "signature": "ymvp10FF/WONP4Z70juSwGpYmYcTe0jQ1MsDbE5v3YIyJv3CCVymv42tBNm8lEXvk4IkHHwLMgrFU2FECvaoBw==",
-            "key_id": "demo_signer_v1",
-            "signer": "demo_signer_v1",
+            "signature": "1gbds+wfh0f4PrDtcS2kaJFUY3VFLu3ETnbOUSpVPEGXz2jrbtJtX+pJLy19QDiafIXHFJHhAV8ZXyRZRmx3DQ==",
+            "key_id": "demo_signer_v2",
+            "signer": "demo_signer_v2",
             "attestor": "demo"
         }
     ]

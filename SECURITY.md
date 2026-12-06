@@ -6,8 +6,11 @@ PIC Standard is pre-1.0; the protocol is still iterating, and only the latest mi
 
 | Version | Status                            |
 |---------|-----------------------------------|
-| 0.9.x   | Supported: security fixes provided |
+| 0.10.x  | Supported: security fixes provided |
+| 0.9.x   | End of life: no security fixes. 0.9.2 contains the impact-binding fix (GHSA-r3h7-vqhp-cwwj) but none of the fixes or secure defaults first released in 0.10.0, and these are not backported. Upgrade to 0.10.x. |
 | < 0.9.0 | End of life: no security fixes     |
+
+Older versions receive no backports. Vulnerabilities that also affect the supported release remain in scope, regardless of where they were first discovered.
 
 Once v1.0 ships and the protocol freezes, the supported-versions policy will be revised in this document.
 
@@ -25,7 +28,7 @@ That channel is end-to-end private to the maintainers and produces a coordinated
 
 ## What to include in a report
 
-- **Affected version(s):** the PIC release(s) you reproduced the issue on (e.g., 0.9.1)
+- **Affected version(s):** the PIC release(s) you reproduced the issue on (e.g., 0.10.0)
 - **Component:** which part of the codebase is affected (e.g., `pic_standard.canonical`, `pic_standard.verifier`, `integrations/openclaw`, conformance vectors)
 - **Reproduction:** the smallest input or sequence of operations that triggers the issue — include exact commands, file contents, and environment details if relevant
 - **Impact assessment:** what an attacker can do with the issue. Be concrete: information disclosure, signature bypass, denial of service, integrity violation, canonicalization mismatch leading to verification bypass, etc.
@@ -60,7 +63,7 @@ Reporters are credited in the published advisory unless they explicitly request 
 - Third-party plugins, adapters, or implementations not maintained in this repository
 - Hosted services that run PIC as a component — report to the operator of the service
 - Vulnerabilities whose root cause is in a transitive dependency are typically fixed upstream first; you may report them upstream, but reports are still welcome here when they materially affect PIC Standard users or deployment guidance
-- Issues in pre-v0.9.0 releases (end of life)
+- Issues that affect only end-of-life releases and cannot be reproduced on the supported release
 
 ## Cryptographic signing of communications
 

@@ -198,9 +198,11 @@ impact classifications:
 - `impact_by_tool`: maps tool names to impact class strings (lowercase). A proposal for a mapped tool must declare exactly that impact, or it is blocked with `PIC_VERIFIER_FAILED`. An impact value outside the PIC/1.0 enum is rejected when the policy is loaded.
 - `require_pic_for_impacts`: which impact classes require a valid `__pic` proposal
 - `require_evidence_for_impacts`: which impact classes require verified evidence when evidence verification is enabled. It does not enable evidence verification itself.
+- `unmapped_tool_behavior`: `deny` (default) or `passthrough`.
 
-Tools not in `impact_by_tool` or mapped to unlisted impacts pass through
-without PIC verification.
+Tools not in `impact_by_tool` are denied with `PIC_POLICY_VIOLATION`, so every tool the agent may call has to be listed, including read-only ones. The bridge matches the tool name exactly as the plugin sends it. Set `"unmapped_tool_behavior": "passthrough"` only if you need the behaviour before 0.10. Unlisted tools may then proceed without a proposal. If a proposal is supplied, all applicable verification checks still run.
+
+**Legacy signature evidence.** Signature evidence must be a canonical `PIC-ATT/1.0` attestation. A legacy signature (over a payload that is not an attestation) is not bound to the proposal and is rejected with `PIC_EVIDENCE_FAILED`. To accept legacy signatures while signers migrate, start the bridge with `pic-cli serve --verify-evidence --allow-legacy-signatures`. It is a server setting: the plugin and the request body cannot enable it. Constructing an evidence system with legacy verification enabled emits `PICLegacySignatureWarning`, subject to Python warning filters. See the [0.10 migration guide](migration-0.10.md).
 
 ---
 

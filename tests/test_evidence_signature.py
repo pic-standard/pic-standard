@@ -7,6 +7,10 @@ from pathlib import Path
 import pytest
 from pic_standard.evidence import EvidenceSystem
 
+# Compatibility coverage: these tests exercise legacy signature mode, which is
+# off by default and enabled here explicitly. The warning it emits is expected.
+pytestmark = pytest.mark.filterwarnings("ignore::pic_standard.evidence.PICLegacySignatureWarning")
+
 # --- helpers (tests-only) ---
 
 
@@ -82,7 +86,7 @@ def test_sig_evidence_verifies_ok(monkeypatch, tmp_path: Path):
 
     proposal = _proposal_with_sig(payload=payload, signature_b64=sig_b64, key_id="demo_signer_v1")
 
-    es = EvidenceSystem()
+    es = EvidenceSystem(allow_legacy_signatures=True)
     report = es.verify_all(proposal, base_dir=tmp_path)
 
     assert report.ok is True
@@ -111,7 +115,7 @@ def test_sig_evidence_fails_when_payload_tampered(monkeypatch, tmp_path: Path):
         key_id="demo_signer_v1",
     )
 
-    es = EvidenceSystem()
+    es = EvidenceSystem(allow_legacy_signatures=True)
     report = es.verify_all(proposal, base_dir=tmp_path)
 
     assert report.ok is False
@@ -138,7 +142,7 @@ def test_sig_evidence_fails_unknown_key_id(monkeypatch, tmp_path: Path):
 
     proposal = _proposal_with_sig(payload=payload, signature_b64=sig_b64, key_id="demo_signer_v1")
 
-    es = EvidenceSystem()
+    es = EvidenceSystem(allow_legacy_signatures=True)
     report = es.verify_all(proposal, base_dir=tmp_path)
 
     assert report.ok is False
@@ -163,7 +167,7 @@ def test_sig_evidence_blocks_large_payload(monkeypatch, tmp_path: Path):
 
     proposal = _proposal_with_sig(payload=payload, signature_b64=sig_b64, key_id="demo_signer_v1")
 
-    es = EvidenceSystem()
+    es = EvidenceSystem(allow_legacy_signatures=True)
     report = es.verify_all(proposal, base_dir=tmp_path)
 
     assert report.ok is False
@@ -249,7 +253,7 @@ def test_signature_strictness_rejects_non_conformant_representation(
         key_id="demo_signer_v1",
     )
 
-    report = EvidenceSystem().verify_all(proposal, base_dir=tmp_path)
+    report = EvidenceSystem(allow_legacy_signatures=True).verify_all(proposal, base_dir=tmp_path)
     assert report.ok is False
     assert report.results, "expected at least one evidence result"
     result = report.results[0]

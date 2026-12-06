@@ -131,9 +131,9 @@ pic-cli verify examples/financial_sig_ok.json --verify-evidence --json
 pic-cli verify examples/failing/financial_sig_bad.json --verify-evidence --json
 ```
 
-The valid fixture returns `"ok": true`; the tampered fixture returns `"ok": false` with `PIC_EVIDENCE_FAILED`. These commands verify evidence without executing a tool. The bundled demo keys expire on 1 January 2027.
+The valid fixture returns `"ok": true`; the tampered fixture returns `"ok": false` with `PIC_EVIDENCE_FAILED`. These commands verify evidence without executing a tool. The bundled keys and approvals are long-lived demonstration fixtures and are not suitable for production trust.
 
-These small fixtures demonstrate legacy signature verification. For a complete approval bound to an action, follow the [signed-refund example](examples/refund-approval/README.md), which has its own pinned installation and execution instructions.
+Both fixtures are canonical `PIC-ATT/1.0` attestations: the signature is bound to the tool, arguments, claims and impact. The tampered fixture carries a genuine signature with the amount changed afterwards, and fails with `args_digest mismatch`. For a complete workflow, follow the [signed-refund example](examples/refund-approval/README.md), which has its own pinned installation and execution instructions.
 
 Next: [integration guide](docs/for-agents.md) · [signature walkthrough](examples/walkthroughs/signature-evidence.md) · [examples index](examples/README.md)
 
@@ -192,7 +192,7 @@ Your application owns the trusted keys, tool policy, and execution path. It must
 
 An allow decision records successful verification; it does not establish that the tool executed or that the intended effect occurred.
 
-For new signed-approval workflows, use canonical attestations with the required binding and validity fields. Legacy payload signatures remain supported in v0.9.1 for compatibility and do not provide the same action binding.
+Signed approvals use canonical attestations, which bind the signature to the action. Legacy payload signatures do not provide that binding; they are rejected by default and accepted only when the operator sets `allow_legacy_signatures=True`. A verified signature does not consume the approval or prevent replay.
 
 Report vulnerabilities privately through [GitHub Security Advisories](https://github.com/pic-standard/pic-standard/security/advisories/new). See [SECURITY.md](SECURITY.md).
 
@@ -200,14 +200,17 @@ Report vulnerabilities privately through [GitHub Security Advisories](https://gi
 
 PIC is an open protocol with a Python reference implementation and a separate [TypeScript implementation](https://github.com/pic-standard/pic-standard-ts).
 
-The shared corpus contains **91 conformance vectors** in v0.9.1:
+The shared corpus contains **93 conformance vectors**:
 
 | Mode | Vectors |
 |---|---:|
 | Canonicalization | 15 |
 | Core | 10 |
 | Trust sanitization | 24 |
-| Evidence | 42 |
+| Evidence, default behaviour | 28 |
+| Evidence, legacy-signature compatibility | 16 |
+
+The 28 default-behaviour evidence vectors run with no compatibility option and include two that pin the rejection of legacy signatures. The 16 compatibility vectors enable `allow_legacy_signatures` explicitly; they keep the legacy mode's behaviour pinned and do not describe the default.
 
 The Python verifier covers all four modes. TypeScript implements canonicalization, core, and trust sanitization; evidence-mode parity remains a completion item. Advisory differential CI compares the implementations' results for their shared modes.
 
@@ -228,11 +231,11 @@ Specification entry points:
 - [RFC-0001](docs/RFC-0001-pic-standard.md): the original defensive publication and protocol baseline.
 - [Vocabulary](docs/vocabulary.md): shared terminology.
 
-Core, Evidence, and Attestation specifications remain drafts ahead of the v1.0 freeze. `PIC/1.0` is the protocol identifier; the current Python package is v0.9.2.
+Core, Evidence, and Attestation specifications remain drafts ahead of the v1.0 freeze. `PIC/1.0` is the protocol identifier; the current Python package is v0.10.0.
 
 ## Releases and roadmap
 
-**v0.9.2** is a security fix release: a proposal's declared impact must now match the operator's tool classification, and tool binding is checked before evidence. See the [changelog](CHANGELOG.md).
+**v0.10.0** is a secure-defaults release with two breaking changes: tools that are not listed in the operator policy are denied by default, and legacy-mode signature evidence is rejected by default. See the [migration guide](docs/migration-0.10.md) and the [changelog](CHANGELOG.md).
 
 The v1.0 work focuses on:
 

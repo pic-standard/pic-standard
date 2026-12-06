@@ -55,9 +55,10 @@ services must independently enforce account permissions and settlement.
 |---|---|---|---|
 | **Spoofing:** prompt claims an approved human source | Agent-provided provenance | `pipeline._sanitize_provenance_trust` under default `PipelineOptions.strict_trust=True` downgrades self-asserted trust; verified signature evidence may upgrade bound IDs | PIC does not authenticate a real human or identify an agent. Operator owns approval/identity channel |
 | **Tampering:** evidence file altered after review | Local file bytes or reference | `evidence.EvidenceSystem` computes SHA-256 over bounded, sandboxed evidence and refuses mismatches | Hash-only integrity does **not** establish authorship/authority; evidence owner maintains file ACLs |
-| **Tampering:** forged attestation or swapped claims/arguments | Evidence `sig` payload and Action Proposal | Ed25519 signature verification; **canonical attestation mode** additionally binds `tool`, `impact`, `args_digest`, `claims_digest`, optional `intent_digest`, provenance IDs and optional expiry to the proposal | **Legacy payload signing** checks the signed payload bytes but does **not** supply canonical proposal-field bindings. Signing-key custody and issuance remain external responsibilities |
+| **Tampering:** forged attestation or swapped claims/arguments | Evidence `sig` payload and Action Proposal | Ed25519 signature verification; **canonical attestation mode** additionally binds `tool`, `impact`, `args_digest`, `claims_digest`, optional `intent_digest`, provenance IDs and optional expiry to the proposal | **Legacy payload signing** checks the signed payload bytes but does **not** supply canonical proposal-field bindings; it is rejected by default and accepted only when the operator sets `allow_legacy_signatures=True`. Signing-key custody and issuance remain external responsibilities |
 | **Elevation of privilege:** proposal names a less sensitive tool | `action.tool` | `pipeline._verify_tool_binding` compares tool to integration-provided `expected_tool`; guard uses resolved impact and evidence policy | Caller must bind the **actual** tool name from its dispatch registry; unprotected paths bypass PIC |
 | **Elevation of privilege:** proposal declares a different impact class than the operator assigned to the tool | `impact` | `pipeline._verify_impact_binding` requires exact equality between the declared `impact` and the operator's explicit mapping for the dispatched tool, and rejects a mismatch before dispatch; `PICPolicy` rejects impact values outside the PIC/1.0 enum when loaded | Applies only to tools the operator has mapped, and only when the caller supplies the tool being dispatched. Correct classification of every tool remains the operator's responsibility; unmapped tools keep the proposal-declared impact |
+| **Elevation of privilege:** agent calls a tool the operator never classified | Tool name at the dispatch boundary | `policy.unmapped_tool_error` denies a tool that is not listed in `impact_by_tool` with `PIC_POLICY_VIOLATION`, with or without a proposal and regardless of evidence; names are matched exactly and the HTTP bridge uses the name as received | Applies at a guard, bridge or tool node the integration actually uses. `unmapped_tool_behavior="passthrough"` lifts this denial by explicit choice: unlisted tools may then proceed without a proposal, and if a proposal is supplied, all applicable verification checks still run. Being listed admits a tool; it does not authorize a call |
 | **Repudiation:** operator disputes who approved | Local log / proposal | Structured error codes, evidence references and deterministic verification help auditing | Without independently retained authorization receipts and immutable external logs, PIC cannot prove a human signed off |
 | **Information disclosure:** evidence path or debug context leaked | Error details, file paths, HTTP body | Evidence file resolution enforces an allowed root; HTTP debug details are restricted by configuration | Host/admin must keep evidence root private, avoid exposing `PIC_DEBUG` details, scrub logs and lock down network access |
 | **Denial of service:** oversized inputs or expensive evidence | Requests, evidence files, malicious payloads | `PICEvaluateLimits`, HTTP body/time limits, evidence bounds and fail-closed errors | Operators still need authentication, rate limiting, resource quotas and isolated execution for network-facing services |
@@ -70,25 +71,28 @@ invoice plus altered signer metadata) cross more than one row.
 
 ## Signature verification modes: different guarantees
 
-The reference verifier has **two supported signing modes**, distinguished by
-the signed evidence's payload (see
+Canonical attestation is the default signing path. Legacy payload signing is
+a compatibility option that is off unless the operator enables it (see
 [`spec-evidence.md`](spec-evidence.md) and
 [`evidence.py`](../sdk-python/pic_standard/evidence.py)):
 
-- **Canonical attestation**: a JSON object with a recognized, string-valued
-  `attestation_version` is verified over canonicalized object bytes. After
-  signature verification, the verifier checks the proposal's `tool`,
-  `impact`, `args_digest`, `claims_digest`, `provenance_ids` and optional
-  `intent_digest` and `expires_at` bindings. Invalid or unknown versions and
-  malformed canonical-looking objects fail closed; they cannot fall back to
-  the legacy mode.
-- **Legacy payload signing**: a payload without a canonical attestation
-  version is verified against its **raw UTF-8 payload bytes**, retaining the
-  original signing contract. **That signature alone does not enforce the
-  canonical attestation-to-proposal field bindings**. Consumers cannot claim
-  that changes to proposal arguments or destination are rejected by canonical
-  binding checks in this mode. The integration must supply its own authorized,
-  correctly bound policy and downstream execution controls.
+- **Canonical attestation (default)**: a JSON object with a recognized,
+  string-valued `attestation_version` is verified over canonicalized object
+  bytes. After signature verification, the verifier checks the proposal's
+  `tool`, `impact`, `args_digest`, `claims_digest`, `provenance_ids` and
+  optional `intent_digest` and `expires_at` bindings. Invalid or unknown
+  versions and malformed canonical-looking objects fail closed; they cannot
+  fall back to the legacy mode, whether or not legacy mode is enabled.
+- **Legacy payload signing (explicit opt-in)**: a payload without a canonical
+  attestation version is rejected with `PIC_EVIDENCE_FAILED` unless
+  `allow_legacy_signatures=True`. When enabled, it is verified against its
+  **raw UTF-8 payload bytes**. **That signature does not enforce the
+  attestation-to-proposal field bindings**, so a valid signature over a
+  legacy-mode payload can be reused with a different proposal. The setting is
+  operator configuration, must be a real boolean, and cannot be set by a
+  proposal or a request. Constructing an evidence system with legacy
+  verification enabled emits `PICLegacySignatureWarning`, subject to Python
+  warning filters. Before v0.10.0 this mode was accepted by default.
 
 Neither signing mode proves the identity or authority of the human who
 approved an action, proves key custody, or prevents replay on its own.
@@ -113,10 +117,9 @@ on tool exposure.
    downstream payment/job APIs must detect duplicate intent IDs/nonces and
    avoid repeating the side effect. In **canonical attestation mode**, changing
    a signed proposal's amount or destination changes the action-argument digest
-   and must fail the attestation's proposal binding. In **legacy payload mode**,
-   a valid signature over unchanged raw payload bytes does **not** by itself
-   prove that the proposal's amount or destination was bound to that signature;
-   the operator must enforce the relevant policy and downstream authorization.
+   and must fail the attestation's proposal binding. Legacy payload signatures, which carry no such binding, are rejected by
+   default; an operator who enables them must enforce the relevant policy
+   and downstream authorization.
 
 Neither scenario by itself proves the entire host application's security
 boundary; each must be tested at the real tool-dispatch seam.
@@ -130,11 +133,13 @@ boundary; each must be tested at the real tool-dispatch seam.
   may establish integrity, but **not** authority for trust upgrade.
 - Use a verified, minimal `expected_tool` and operator policy; apply the gate
   on every dispatch path that can produce a side effect.
-- Map every side-effecting tool to its impact class in `impact_by_tool`,
-  and pass the tool actually being dispatched as execution context. The
-  impact-binding check enforces only mappings that exist. Do not modify
-  a `PipelineOptions` or `PICPolicy` object while a verification that
-  uses it is in progress.
+- List every tool the agent may call in `impact_by_tool`, with its real
+  impact class, and pass the tool actually being dispatched as execution
+  context. Unlisted tools are denied by default. Under
+  `unmapped_tool_behavior="passthrough"`, unlisted tools may proceed
+  without a proposal; if a proposal is supplied, all applicable
+  verification checks still run. Do not modify a `PipelineOptions` or
+  `PICPolicy` object while a verification that uses it is in progress.
 - Isolate allowed evidence roots and keyring material. Never place private
   signing keys in proposal JSON, GitHub issues or HTTP diagnostic fields.
 - Pair allowed decisions with downstream human authorization (where needed),

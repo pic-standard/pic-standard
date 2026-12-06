@@ -145,19 +145,18 @@ def test_signature_no_longer_matches_mutated_payload():
     assert light.log == []
 
 
-def test_payload_is_valid_json_but_not_an_object():
-    """A FRESH signature over a canonical JSON array is attached as evidence.
-    PIC accepts it (signature verifies against the delivered payload bytes),
-    then the controller profile at step 3 refuses because the payload is not
-    a dict. Without the isinstance(payload, dict) guard, .get() would
-    AttributeError."""
+def _array_payload_proposal(owner):
+    """A proposal whose evidence is a FRESH, genuine signature over a JSON array.
+
+    An array is not a PIC-ATT/1.0 attestation object, so this is a legacy-mode
+    payload: the signature is valid, but it is not bound to the proposal.
+    """
     from pic_standard.canonical import canonicalize
 
-    owner, _controller, light, dispatcher, _ = demo.build_actors()
     proposal = owner.build_proposal(device_id=demo.DEVICE_A, duration_s=2, approval_id="reg-array")
     array_bytes = canonicalize([1, 2, 3])
     signature = owner.private_key.sign(array_bytes)
-    signed = {
+    return {
         **proposal,
         "evidence": [
             {
@@ -172,7 +171,34 @@ def test_payload_is_valid_json_but_not_an_object():
             }
         ],
     }
-    _, obs = dispatcher.send(_wire(signed))
+
+
+def test_signed_array_payload_is_rejected_by_pic_before_the_controller_profile():
+    """PIC rejects the array payload itself: it is a legacy-mode signature and
+    legacy signatures are off by default. The controller does not evaluate its
+    profile and nothing is dispatched."""
+    owner, _controller, light, dispatcher, _ = demo.build_actors()
+    _, obs = dispatcher.send(_wire(_array_payload_proposal(owner)))
+    assert obs["pic"] == {"ok": False, "error_code": "PIC_EVIDENCE_FAILED"}
+    assert obs["controller_decision"] == "no_dispatch"
+    assert obs["controller_reason_code"] == "pic_rejected"
+    assert light.log == []
+
+
+def test_controller_profile_still_refuses_a_non_object_payload(monkeypatch):
+    """Defence in depth: the profile's own isinstance(payload, dict) guard.
+
+    PIC now stops this input first, so the guard is reached here only by
+    stubbing PIC verification to allow. This test says nothing about what PIC
+    accepts; it checks that the profile would refuse (and not raise
+    AttributeError on .get()) if such a payload ever got past verification."""
+    from types import SimpleNamespace
+
+    owner, _controller, light, dispatcher, _ = demo.build_actors()
+    monkeypatch.setattr(
+        demo, "verify_proposal", lambda *args, **kwargs: SimpleNamespace(ok=True, error=None)
+    )
+    _, obs = dispatcher.send(_wire(_array_payload_proposal(owner)))
     assert obs["pic"] == {"ok": True, "error_code": None}
     assert obs["controller_decision"] == "refuse"
     assert obs["controller_reason_code"] == "profile_payload"

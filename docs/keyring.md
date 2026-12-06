@@ -44,7 +44,7 @@ Recommended format:
 ```json
 {
   "trusted_keys": {
-    "demo_signer_v1": "u1esUbs/ZYS3PTPMIxiwsh47pyCUAv5VgzrmjEKbw6k=",
+    "demo_signer_v2": "5R8O9VT92Y0tstiAoKMNXu76tT/tH+0adAvOxGyDmgA=",
     "cfo_key_v2": {
       "public_key": "<base64-or-hex-or-PEM Ed25519 public key>",
       "expires_at": "2026-12-31T23:59:59Z"
@@ -60,8 +60,8 @@ Supported encodings for `public_key`:
 
 | Format | Example | Notes |
 |--------|---------|-------|
-| base64 | `u1esUbs/ZYS3PTPMIxiwsh47pyCUAv5VgzrmjEKbw6k=` | Recommended |
-| hex | `bb57ac51bb3f6584b73d33cc2318b0b21e3ba720...` | 64 hex chars or `0x...` prefix |
+| base64 | `5R8O9VT92Y0tstiAoKMNXu76tT/tH+0adAvOxGyDmgA=` | Recommended |
+| hex | `e51f0ef554fdd98d2db2d880a0a30d5eeefab53f...` | 64 hex chars or `0x...` prefix |
 | PEM | `-----BEGIN PUBLIC KEY-----...` | Requires `cryptography` package |
 
 ### Shorthand vs expanded format
@@ -70,7 +70,7 @@ Keys can be specified in two ways:
 
 **Shorthand** (just the key):
 ```json
-"demo_signer_v1": "u1esUbs/ZYS3PTPMIxiwsh47pyCUAv5VgzrmjEKbw6k="
+"demo_signer_v2": "5R8O9VT92Y0tstiAoKMNXu76tT/tH+0adAvOxGyDmgA="
 ```
 
 **Expanded** (with metadata):

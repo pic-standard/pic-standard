@@ -112,6 +112,7 @@ from pic_standard.canonical import (  # noqa: E402 (sys.path setup above)
     CanonicalizationError,
     canonicalize,
 )
+from pic_standard.evidence import PICLegacySignatureWarning  # noqa: E402
 from pic_standard.keyring import StaticKeyRingResolver, TrustedKeyRing  # noqa: E402
 from pic_standard.pipeline import (  # noqa: E402
     PICLegacyTrustModeWarning,
@@ -1420,6 +1421,10 @@ def _run_evidence_vector(vec: Dict[str, Any], entry: Dict[str, Any]) -> VectorRe
     try:
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore", category=PICTrustFutureWarning)
+            # A vector that sets options.allow_legacy_signatures opted in on
+            # purpose (compatibility coverage); its warning is expected and,
+            # like the trust warnings, is language-specific and not portable.
+            warnings.filterwarnings("ignore", category=PICLegacySignatureWarning)
             result = verify_proposal(proposal, options=options)
     except Exception as e:
         return VectorResult(

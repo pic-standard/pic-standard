@@ -1,13 +1,14 @@
 {
   "id": "evidence-sig-block-004-expired-key",
-  "description": "Signer key has an expires_at in the past; verifier rejects with PIC_EVIDENCE_FAILED before signature verification runs.",
+  "description": "[Compatibility coverage: legacy signature mode, enabled explicitly by options.allow_legacy_signatures] Signer key has an expires_at in the past; verifier rejects with PIC_EVIDENCE_FAILED before signature verification runs.",
   "source": "Adapted from tests/test_key_resolver.py expired-key flow.",
   "mode": "evidence",
   "expected": "block",
   "expected_error_code": "PIC_EVIDENCE_FAILED",
   "options": {
     "verify_evidence": true,
-    "strict_trust": true
+    "strict_trust": true,
+    "allow_legacy_signatures": true
   },
   "proposal": {
     "protocol": "PIC/1.0",
