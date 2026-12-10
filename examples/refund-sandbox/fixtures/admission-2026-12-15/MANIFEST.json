@@ -1,0 +1,84 @@
+{
+  "format": "refund-sandbox-pic-fixture/1",
+  "contract_revision": "review-2026-10-23",
+  "case": "J01",
+  "run_id": "admission-2026-12-15",
+  "producer_commit": "6856f36267a9feb56e8c3deb334e9293fc4258dd",
+  "sdk_commit": "330fdd817ef81d43461ea1787939e0d1cc87d589",
+  "aps_bundle_commit": "0f2a37bb89e79c36f19e2be8186ad58551da3476",
+  "aps_manifest_sha256": "7e3e64dbf9029977ea820b7d948b19caf2f6f173aea00a44adab38ac9602a86b",
+  "aps_files": [
+    {
+      "path": "inputs/aps-intent.json",
+      "sha256": "sha256:82e1b6519b86a1fc832bed5a96011c976db552c1988a2e84043c3e2328a36c11",
+      "bytes": 766
+    },
+    {
+      "path": "inputs/aps-approval.json",
+      "sha256": "sha256:e5e1e7876cb18deda78748389dd786bcb24b7a1b58033f3f894796ef3e450f08",
+      "bytes": 1098
+    },
+    {
+      "path": "inputs/aps-action.json",
+      "sha256": "sha256:aaabb37220340cee5082792770dabb5bf3accd8acfd4ca3cc214a00453b28ec3",
+      "bytes": 364
+    },
+    {
+      "path": "inputs/aps-payload.json",
+      "sha256": "sha256:4c2bc5b19b97bb0afd168b0a0f53524c9fd0a92e6d95a9c4607a9afe3e48c016",
+      "bytes": 59
+    },
+    {
+      "path": "inputs/decision-evidence.json",
+      "sha256": "sha256:91528989da274c00573377ddde484ce160f93582e09cbe0e60dd4865c11b19a8",
+      "bytes": 810
+    },
+    {
+      "path": "trust/aps-consumption.json",
+      "sha256": "sha256:2734c6c0137b59f58e5ea3815ebedecabd47cad5623640d7670f8bfcdb94dcfb",
+      "bytes": 653
+    }
+  ],
+  "probity_commit": "159aac150904d83a646a9a5a9cac9d46d807e4a8",
+  "horizon_commit": "7ee1cd84",
+  "run_window": {
+    "start": "2026-12-15T14:00:00.000Z",
+    "end": "2026-12-16T22:00:00.000Z"
+  },
+  "pic_expires_at": "2026-12-18T00:00:00Z",
+  "native_verification": {
+    "exit_code": 0,
+    "result": "allow",
+    "evaluated_at": "2026-12-10T18:26:32.709Z"
+  },
+  "files": {
+    "README.md": {
+      "bytes": 6922,
+      "sha256": "a66cf2c3e99834e0bce842703e1e1077eab70ebc49d37ddd2aee9d2f4cffa22a"
+    },
+    "environment.txt": {
+      "bytes": 749,
+      "sha256": "69a6fa90aabb1da0b00da2a3337156b2fe22aa4df5abaf88aa56a657f40ed15d"
+    },
+    "inputs/pic-proposal.json": {
+      "bytes": 1614,
+      "sha256": "f42fb74006629c08a90554f6d7c69b245f49505e772836d08c0cb19bcdd9a5bf"
+    },
+    "inputs/pic-verification.json": {
+      "bytes": 720,
+      "sha256": "eba4ac20a1fdf9ad59b45ed1ad188a76201131955ef34f8126ecd90958847c4f"
+    },
+    "trust/pic-keys.json": {
+      "bytes": 156,
+      "sha256": "c9129f3ab83f7e464574a5aac46f48275ffdef07b5c8fa3645fd8a61d18114c1"
+    },
+    "validation.json": {
+      "bytes": 2499,
+      "sha256": "d3da6715d6c991ea1c2f1fa830fc84e51040254677a73ea763d41eb789e22be1"
+    },
+    "verify_fixture.py": {
+      "bytes": 5292,
+      "sha256": "07e860c9fc30e4e170e002af69df436378b29390af6815089cf84a357f959641"
+    }
+  }
+}
