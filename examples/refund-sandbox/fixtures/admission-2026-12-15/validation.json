@@ -1,0 +1,107 @@
+{
+  "scope": "PIC component checks and local admission input checks only; no hosted admission or execution",
+  "native_pic_controls": [
+    {
+      "check": "valid",
+      "exit_code": 0,
+      "result": "allow",
+      "error_code": null,
+      "passed": true
+    },
+    {
+      "check": "tampered-payment",
+      "exit_code": 1,
+      "result": "block",
+      "error_code": "PIC_EVIDENCE_FAILED",
+      "passed": true
+    },
+    {
+      "check": "tampered-amount",
+      "exit_code": 1,
+      "result": "block",
+      "error_code": "PIC_EVIDENCE_FAILED",
+      "passed": true
+    },
+    {
+      "check": "tampered-currency",
+      "exit_code": 1,
+      "result": "block",
+      "error_code": "PIC_EVIDENCE_FAILED",
+      "passed": true
+    },
+    {
+      "check": "forged-signature",
+      "exit_code": 1,
+      "result": "block",
+      "error_code": "PIC_EVIDENCE_FAILED",
+      "passed": true
+    },
+    {
+      "check": "revoked-PIC-key",
+      "exit_code": 1,
+      "result": "block",
+      "error_code": "PIC_EVIDENCE_FAILED",
+      "passed": true
+    }
+  ],
+  "installed_sdk_source_files_matched": 16,
+  "component_cases": {
+    "passed": 79,
+    "total": 79
+  },
+  "harness_probes": {
+    "passed": 14,
+    "total": 14
+  },
+  "horizon_local_input_checks": [
+    {
+      "check": "run-start",
+      "consumed_at": "2026-12-15T14:00:00.000Z",
+      "verified": true,
+      "code": null,
+      "passed": true
+    },
+    {
+      "check": "run-end",
+      "consumed_at": "2026-12-16T22:00:00.000Z",
+      "verified": true,
+      "code": null,
+      "passed": true
+    },
+    {
+      "check": "last-ms-before-APS-expiry",
+      "consumed_at": "2026-12-17T23:59:59.999Z",
+      "verified": true,
+      "code": null,
+      "passed": true
+    },
+    {
+      "check": "APS-expiry-exclusive",
+      "consumed_at": "2026-12-18T00:00:00.000Z",
+      "verified": false,
+      "code": "DECISION_EXPIRED_AT_CONSUMPTION",
+      "passed": true
+    },
+    {
+      "check": "wrong-run-id",
+      "consumed_at": "2026-12-15T14:00:00.000Z",
+      "verified": false,
+      "code": "PIC_RESULT_RUN_ID",
+      "passed": true
+    },
+    {
+      "check": "changed-proposal-bytes",
+      "consumed_at": "2026-12-15T14:00:00.000Z",
+      "verified": false,
+      "code": "PIC_PROPOSAL_FILE_REF",
+      "passed": true
+    },
+    {
+      "check": "native-allow-wrong-APS-receipt",
+      "consumed_at": "2026-12-15T14:00:00.000Z",
+      "verified": false,
+      "code": "PIC_APPROVAL_REF",
+      "passed": true
+    }
+  ]
+}
