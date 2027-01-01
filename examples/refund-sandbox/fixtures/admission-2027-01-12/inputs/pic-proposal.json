@@ -1,0 +1,40 @@
+{
+  "action": {
+    "args": {
+      "amount_minor": 4000,
+      "currency": "EUR",
+      "payment_id": "pay_A"
+    },
+    "tool": "refund"
+  },
+  "claims": [
+    {
+      "evidence": [
+        "merchant-approval"
+      ],
+      "text": "{\"approval_ref\":\"eb572c68330eacb963f80a413299839d13005496bfa793642eac25851692e104\",\"decision_id\":\"mdec_J01_20270112\"}"
+    }
+  ],
+  "evidence": [
+    {
+      "alg": "ed25519",
+      "id": "merchant-approval",
+      "key_id": "refund-sandbox-merchant-test-v1",
+      "payload": "{\"args_digest\":\"0807321ed7a9fd18ced8b410487ef10a43c8f539d1f36b2693619fce62b4e698\",\"attestation_version\":\"PIC-ATT/1.0\",\"claims_digest\":\"eb6b1bf8f4d2310ff1a6354ea91bc84bdb96d4c80b49a8ebdccf883cda9acee6\",\"expires_at\":\"2027-01-16T00:00:00Z\",\"impact\":\"money\",\"intent_digest\":\"502fd2feba9f366eb0b86dd41b809a5a48ec2f2fbfb0424ada35c890f3140ba9\",\"provenance_ids\":[\"merchant-approval\"],\"tool\":\"refund\"}",
+      "ref": "inline:merchant_approval_canonical_attestation",
+      "signature": "NCJhOkAbVyG4vwaNdU+JIbDPX5tXFWryIuhAYdn8JUFnLzFB/6/MP+46+mLsszhspSUjAzwrBXvz4DCMhUI5Dw==",
+      "signer": "refund-sandbox-merchant-test-v1",
+      "type": "sig"
+    }
+  ],
+  "impact": "money",
+  "intent": "Test fixture: refund 4000 minor units of EUR on pay_A per merchant decision mdec_J01_20270112; approval_ref source: copied from an APS receipt_id; APS evidence not verified by this tool.",
+  "protocol": "PIC/1.0",
+  "provenance": [
+    {
+      "id": "merchant-approval",
+      "source": "merchant-signer:refund-sandbox-merchant-test-v1",
+      "trust": "trusted"
+    }
+  ]
+}

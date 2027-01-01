@@ -1,0 +1,103 @@
+{
+  "format": "refund-sandbox-pic-fixture/1",
+  "contract_revision": "review-2026-10-23",
+  "case": "J01",
+  "run_id": "admission-2027-01-12",
+  "producer_commit": "6856f36267a9feb56e8c3deb334e9293fc4258dd",
+  "sdk_commit": "330fdd817ef81d43461ea1787939e0d1cc87d589",
+  "aps_bundle_commit": "0ba996329f3cc4233ce77ed8724b05008385d2cc",
+  "aps_bundle_path": "examples/interop/refund-j01/bundles/admission-2027-01-12",
+  "aps_manifest_sha256": "fca1022e4f798748573a3b2646afe89975804bff67799e805a1067c187441107",
+  "aps_files": [
+    {
+      "path": "inputs/aps-intent.json",
+      "sha256": "sha256:7aa330eefb81fa1f91670429e0f707ad8ef8ff53bdc1f1f22f8156e01b84d26a",
+      "bytes": 766
+    },
+    {
+      "path": "inputs/aps-approval.json",
+      "sha256": "sha256:8b08ff07cbcf06e027d64053de39b5dec84ad1b7135845e28e30194b31c3e815",
+      "bytes": 1098
+    },
+    {
+      "path": "inputs/aps-action.json",
+      "sha256": "sha256:f7ec45bbd8bf5c8466ad7849c2acdff00f80bf3cd986d936a4af2cf04ff73983",
+      "bytes": 364
+    },
+    {
+      "path": "inputs/aps-payload.json",
+      "sha256": "sha256:4c2bc5b19b97bb0afd168b0a0f53524c9fd0a92e6d95a9c4607a9afe3e48c016",
+      "bytes": 59
+    },
+    {
+      "path": "inputs/decision-evidence.json",
+      "sha256": "sha256:6412501cda4238ac5f63d06214ddbf41dc92efa40b268aed83d8baf2c361845c",
+      "bytes": 810
+    },
+    {
+      "path": "trust/aps-consumption.json",
+      "sha256": "sha256:336b94780ff57058fcf2bac205c169d5758fd1eb0c7d048171bb7dc39e0d1d10",
+      "bytes": 653
+    }
+  ],
+  "handoff_bundle": {
+    "producer": "agent-passport-system/agent-passport-system",
+    "commit": "0ba996329f3cc4233ce77ed8724b05008385d2cc",
+    "path": "examples/interop/refund-j01/bundles/admission-2027-01-12-handoff",
+    "replaces": "Probity-produced handoff trust files for the December run; original files unchanged",
+    "files": [
+      {
+        "path": "trust/handoff-issuance.json",
+        "bytes": 390,
+        "sha256": "e2e42c93c08c9f1a8e53d392d840fb6c9c9cddc452b452efdf304ed75de0dd03"
+      },
+      {
+        "path": "trust/handoff-evaluation.json",
+        "bytes": 578,
+        "sha256": "11cf9e554aeb501dea5916a17693c6be99f42c5301e5046a007202a9dd6cbe6f"
+      }
+    ],
+    "local_check_limit": "Strictly parsed and hashed by the Horizon input adapter, not evaluated; no handoff signed."
+  },
+  "horizon_commit": "7ee1cd8409b183709c01170c26b674157829dc9b",
+  "run_window": {
+    "start": "2027-01-12T14:00:00.000Z",
+    "end": "2027-01-13T22:00:00.000Z"
+  },
+  "pic_expires_at": "2027-01-16T00:00:00Z",
+  "native_verification": {
+    "exit_code": 0,
+    "result": "allow",
+    "evaluated_at": "2027-01-01T19:56:33.051Z"
+  },
+  "files": {
+    "README.md": {
+      "bytes": 7914,
+      "sha256": "325e615ab234bbaf8b4d5d0ec8ce349faeea57b024472e6ffcb6de0cf90f2f81"
+    },
+    "environment.txt": {
+      "bytes": 769,
+      "sha256": "cc15df03d6ceb6ccab15db8edbcbc1bc825976a953051427b289a80352f9ada0"
+    },
+    "inputs/pic-proposal.json": {
+      "bytes": 1614,
+      "sha256": "8abc5c3dffa7ed5930c108f68fa618210485b75312a4e87c89b179fa6bdc2df7"
+    },
+    "inputs/pic-verification.json": {
+      "bytes": 720,
+      "sha256": "bcd604c156dcf408542e28f7f31aa45e52511344f9c13e50496f480246ba7e5a"
+    },
+    "trust/pic-keys.json": {
+      "bytes": 156,
+      "sha256": "c9129f3ab83f7e464574a5aac46f48275ffdef07b5c8fa3645fd8a61d18114c1"
+    },
+    "validation.json": {
+      "bytes": 3040,
+      "sha256": "90ae9e23deb1b11dc5fc18a3ee3b1814621f0824aaf0a95120a483585f5dcf2b"
+    },
+    "verify_fixture.py": {
+      "bytes": 7420,
+      "sha256": "9f9438fa1c4e9fa40662ca7f6a713bb8fe32f3bda579b7bda8cf62158e2f3966"
+    }
+  }
+}
