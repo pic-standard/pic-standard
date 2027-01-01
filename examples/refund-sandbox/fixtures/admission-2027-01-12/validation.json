@@ -1,0 +1,128 @@
+{
+  "scope": "PIC component checks and local admission input checks only; no hosted admission or execution",
+  "native_pic_controls": [
+    {
+      "check": "valid",
+      "exit_code": 0,
+      "result": "allow",
+      "error_code": null,
+      "passed": true
+    },
+    {
+      "check": "tampered-payment_id",
+      "exit_code": 1,
+      "result": "block",
+      "error_code": "PIC_EVIDENCE_FAILED",
+      "passed": true
+    },
+    {
+      "check": "tampered-amount_minor",
+      "exit_code": 1,
+      "result": "block",
+      "error_code": "PIC_EVIDENCE_FAILED",
+      "passed": true
+    },
+    {
+      "check": "tampered-currency",
+      "exit_code": 1,
+      "result": "block",
+      "error_code": "PIC_EVIDENCE_FAILED",
+      "passed": true
+    },
+    {
+      "check": "forged-signature",
+      "exit_code": 1,
+      "result": "block",
+      "error_code": "PIC_EVIDENCE_FAILED",
+      "passed": true
+    },
+    {
+      "check": "revoked-PIC-key",
+      "exit_code": 1,
+      "result": "block",
+      "error_code": "PIC_EVIDENCE_FAILED",
+      "passed": true
+    }
+  ],
+  "installed_sdk_source_files_matched": 16,
+  "component_cases": {
+    "passed": 79,
+    "total": 79
+  },
+  "harness_probes": {
+    "passed": 14,
+    "total": 14
+  },
+  "pip_check": "No broken requirements found.",
+  "proposal_regeneration": "byte-identical",
+  "horizon_local_input_checks": [
+    {
+      "check": "run-start",
+      "consumed_at": "2027-01-12T14:00:00.000Z",
+      "verified": true,
+      "code": null,
+      "passed": true
+    },
+    {
+      "check": "run-end",
+      "consumed_at": "2027-01-13T22:00:00.000Z",
+      "verified": true,
+      "code": null,
+      "passed": true
+    },
+    {
+      "check": "last-ms-before-APS-expiry",
+      "consumed_at": "2027-01-15T23:59:59.999Z",
+      "verified": true,
+      "code": null,
+      "passed": true
+    },
+    {
+      "check": "APS-expiry-exclusive",
+      "consumed_at": "2027-01-16T00:00:00.000Z",
+      "verified": false,
+      "code": "DECISION_EXPIRED_AT_CONSUMPTION",
+      "passed": true
+    },
+    {
+      "check": "wrong-run-id",
+      "consumed_at": "2027-01-12T14:00:00.000Z",
+      "verified": false,
+      "code": "PIC_RESULT_RUN_ID",
+      "passed": true
+    },
+    {
+      "check": "changed-proposal-bytes",
+      "consumed_at": "2027-01-12T14:00:00.000Z",
+      "verified": false,
+      "code": "PIC_PROPOSAL_FILE_REF",
+      "passed": true
+    },
+    {
+      "check": "native-allow-wrong-APS-receipt",
+      "consumed_at": "2027-01-12T14:00:00.000Z",
+      "verified": false,
+      "code": "PIC_APPROVAL_REF",
+      "passed": true
+    }
+  ],
+  "handoff_trust_limit": "Strictly parsed and hashed by the local Horizon adapter, not evaluated; no handoff signed.",
+  "retained_checker_controls": [
+    {
+      "check": "invalid-signature",
+      "refused": true
+    },
+    {
+      "check": "wrong-run-id",
+      "refused": true
+    },
+    {
+      "check": "missing-manifest-entry",
+      "refused": true
+    },
+    {
+      "check": "wrong-run-window",
+      "refused": true
+    }
+  ]
+}
