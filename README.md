@@ -142,7 +142,7 @@ Next: [integration guide](docs/for-agents.md) · [signature walkthrough](example
 | Environment | Integration | Start here |
 |---|---|---|
 | Python MCP server | Synchronous and asynchronous tool guards, evidence verification, live-argument binding, decision logging, and an optional pre-execution hook | [MCP guide](docs/mcp-integration.md) |
-| LangGraph | `PICToolNode` verifies proposals and tool names before invoking tools | [Integration guide](docs/for-agents.md) |
+| LangGraph | `PICToolNode` verifies proposals, tool names, and live arguments before invoking tools | [Integration guide](docs/for-agents.md) |
 | OpenClaw | Pre-tool-call plugin using the Python HTTP bridge; blocks when verification fails or the bridge is unavailable | [OpenClaw guide](docs/openclaw-integration.md) |
 | Cordum | External Pack composing PIC verification as a workflow gate | [Cordum guide](docs/cordum-integration.md) |
 | Other languages and services | HTTP verification API with an OpenAPI contract | [OpenAPI](openapi/pic-bridge.v1.yaml) · [Deployment](docs/deploy-docker.md) |
@@ -156,7 +156,7 @@ python -m pip install "pic-standard[langgraph,crypto]"
 
 Configure the tools that require PIC, enable evidence verification, and supply trusted keys. The [integration guide](docs/for-agents.md) covers the complete execution-boundary setup.
 
-**Argument binding in v0.9.1:** the MCP guard and HTTP bridge check live arguments against the verified proposal. The LangGraph node does not yet perform that comparison; applications using it must enforce it before dispatch.
+**Argument binding:** the MCP guard, HTTP bridge, and LangGraph `PICToolNode` check live arguments against the verified proposal before dispatch.
 
 The HTTP bridge verifies a submitted call; its caller controls execution. A successful HTTP response is not necessarily an allow decision: inspect `allowed`.
 

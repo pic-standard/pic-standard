@@ -7,11 +7,49 @@ from typing import Any, Dict, Optional
 from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.tools import BaseTool
 
-from pic_standard.errors import require_bool
+from pic_standard.canonical import CanonicalizationError, sha256_hex
+from pic_standard.errors import PICError, PICErrorCode, require_bool
 from pic_standard.pipeline import PipelineOptions, verify_proposal
 from pic_standard.policy import PICPolicy
 
 PIC_ARG_KEY = "__pic"  # tool_calls[i]["args"]["__pic"] = {... PIC proposal ...}
+
+
+def _enforce_arg_binding(action_proposal: Any, sanitized_args: Dict[str, Any]) -> None:
+    """Fail closed unless the sanitized live call matches verified ``action.args``.
+
+    Uses RFC 8785 / JCS canonical digest equality via ``sha256_hex``.
+    A caller mismatch or noncanonicalizable live arguments raise
+    ``PIC_ARG_BINDING_MISMATCH``. A missing or noncanonicalizable verified
+    ``action.args`` invariant raises ``PIC_INTERNAL_ERROR``. No raised error
+    carries argument values or digests.
+    """
+    try:
+        declared_args = action_proposal.action["args"]
+    except (AttributeError, KeyError, TypeError) as e:
+        raise PICError(
+            code=PICErrorCode.INTERNAL_ERROR,
+            message="Verified action proposal is missing canonical arguments",
+        ) from e
+    try:
+        declared_digest = sha256_hex(declared_args)
+    except CanonicalizationError as e:
+        raise PICError(
+            code=PICErrorCode.INTERNAL_ERROR,
+            message="Verified action arguments could not be canonicalized",
+        ) from e
+    try:
+        live_digest = sha256_hex(sanitized_args)
+    except CanonicalizationError as e:
+        raise PICError(
+            code=PICErrorCode.ARG_BINDING_MISMATCH,
+            message="Live tool arguments could not be canonicalized for binding",
+        ) from e
+    if live_digest != declared_digest:
+        raise PICError(
+            code=PICErrorCode.ARG_BINDING_MISMATCH,
+            message="Tool argument binding mismatch",
+        )
 
 
 @dataclass
@@ -26,8 +64,9 @@ class PICToolNode:
       - schema validation
       - verifier rules
       - tool binding via ActionProposal.verify_with_context(expected_tool=...)
+      - live argument binding against verified action.args (stripping only __pic)
 
-    Then executes the tool and returns ToolMessages.
+    Then executes the tool with the bound sanitized arguments and returns ToolMessages.
     """
 
     tools: list[BaseTool]
@@ -80,21 +119,25 @@ class PICToolNode:
                     f"Unknown tool '{name}'. Available: {list(self._tools_by_name.keys())}"
                 )
 
-            args = dict(tc.get("args") or {})
+            raw_args = tc.get("args") or {}
 
-            if PIC_ARG_KEY not in args:
+            if PIC_ARG_KEY not in raw_args:
                 raise ValueError(
                     f"PIC missing: tool call '{name}' must include "
                     f"args['{PIC_ARG_KEY}'] with the PIC proposal."
                 )
 
-            proposal = args.pop(PIC_ARG_KEY)
+            proposal = raw_args[PIC_ARG_KEY]
 
             if not isinstance(proposal, dict):
                 raise ValueError(
                     f"PIC invalid: args['{PIC_ARG_KEY}'] must be a dict "
                     f"(parsed JSON), got {type(proposal)}."
                 )
+
+            # Strip only the reserved __pic key; ordinary business keys
+            # (including request_id) remain bound and are dispatched as-is.
+            sanitized_args = {k: v for k, v in raw_args.items() if k != PIC_ARG_KEY}
 
             # Enforce PIC BEFORE calling the tool (delegates to shared pipeline)
             result = verify_proposal(
@@ -116,8 +159,13 @@ class PICToolNode:
                 code = result.error.code.value if result.error else "PIC_INTERNAL_ERROR"
                 raise ValueError(f"PIC blocked ({code}): {msg}")
 
-            # Execute tool
-            observation = tool.invoke(args)
+            try:
+                _enforce_arg_binding(result.action_proposal, sanitized_args)
+            except PICError as e:
+                raise ValueError(f"PIC blocked ({e.code.value}): {e.message}") from e
+
+            # Execute tool with the exact sanitized argument snapshot that was bound
+            observation = tool.invoke(sanitized_args)
 
             tool_call_id = tc.get("id") or "tool_call"
             results.append(ToolMessage(content=str(observation), tool_call_id=tool_call_id))

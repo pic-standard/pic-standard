@@ -306,10 +306,11 @@ pass `__pic_request_id`, which never participates in binding.
 
 **Where raised:** the shared MCP evaluator
 (`_evaluate_pic_for_tool_call_with_decision`), used by `guard_mcp_tool`,
-`guard_mcp_tool_async`, and the HTTP bridge. The check runs after the proposal
-verifies successfully and before the allow decision is constructed or audited,
-so the guard and bridge wrappers represent it as a single block with no
-preceding allow, no pre-execution hook invocation, and no tool dispatch.
+`guard_mcp_tool_async`, and the HTTP bridge; and the LangGraph
+`PICToolNode` adapter (which strips only `__pic` and raises
+`ValueError("PIC blocked (PIC_ARG_BINDING_MISMATCH): ...")`). The check runs
+after the proposal verifies successfully and before tool dispatch, so a
+mismatch blocks execution with zero tool calls.
 
 **HTTP status:** HTTP 200 with pipeline decision envelope.
 
