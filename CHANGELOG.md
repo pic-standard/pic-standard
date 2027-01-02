@@ -9,6 +9,7 @@ https://semver.org/
 
 ### Fixed
 
+- `PICToolNode` (`sdk-python/pic_standard/integrations/langgraph_pic_toolnode.py`) now enforces RFC 8785 / JCS live argument binding against the verified `action.args` before calling `tool.invoke()`, stripping only `__pic` and raising `ValueError("PIC blocked (PIC_ARG_BINDING_MISMATCH): ...")` on mismatch or noncanonicalizable live arguments (or `PIC_INTERNAL_ERROR` if verified `action.args` is missing or noncanonicalizable) (#200). Callers whose live arguments differ from the verified proposal are now rejected.
 - The LangGraph and OpenClaw bridge demos (`examples/langgraph_pic_toolnode_demo.py`, `examples/openclaw_pic_bridge_demo.py`) reach their documented outcome again (#208). Their allowed case now carries verifiable evidence, the committed canonical `PIC-ATT/1.0` fixture checked against the demo keyring, instead of provenance that declares itself trusted. Both demos configure an explicit policy and evidence verification, check the exact error code of every case, and exit with a non-zero status when an expectation fails. The bridge demo always runs against the SDK in the checkout; it previously preferred an installed `pic-standard`, which could be an older version. New smoke tests pin the outcome of both demos. No library behaviour changes.
 
 ## [0.10.0] - 2026-12-06
